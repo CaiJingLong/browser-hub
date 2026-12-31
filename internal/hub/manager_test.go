@@ -113,7 +113,11 @@ func TestBrowserLifecycle(t *testing.T) {
 		t.Skip("requires a local Chromium-family browser")
 	}
 	home := t.TempDir()
-	m := Manager{Home: home, Browser: os.Getenv("BROWSER_HUB_BROWSER")}
+	m := Manager{Home: home, Browser: os.Getenv("BROWSER_HUB_BROWSER"), browserStderr: os.Stderr}
+	if m.Browser == "" {
+		m.Browser = executable()
+	}
+	t.Logf("testing %s", m.Browser)
 	defer m.Close()
 	var previous string
 	for i := 0; i < 2; i++ {

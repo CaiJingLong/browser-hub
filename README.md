@@ -78,7 +78,7 @@ Add the CLI directory to your PATH or use its full path. Login startup makes the
 | Variable | Scope | Default |
 | --- | --- | --- |
 | `BROWSER_HUB_HOME` | Foreground supervisor and clients | `~/.browser-hub` in the current user's home |
-| `BROWSER_HUB_BROWSER` | Supervisor | Detect Edge first, then Chromium or Chrome |
+| `BROWSER_HUB_BROWSER` | Supervisor | Prefer Edge on macOS and Windows, Google Chrome on Linux. Set an absolute path to override. |
 | `BROWSER_HUB_DAILY_KEY` | Supervisor | Disabled |
 | `BROWSER_HUB_PLAYWRITER` | MCP adapter | `playwriter` on PATH |
 

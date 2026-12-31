@@ -36,6 +36,7 @@ type Manager struct {
 	Home, Browser, DailyKey string
 	mu                      sync.Mutex
 	running                 map[string]*process
+	browserStderr           *os.File
 	closed                  bool
 }
 
@@ -126,6 +127,9 @@ func (m *Manager) start(ctx context.Context, name, mode string) (*process, error
 		args = append(args, "--headless=new")
 	}
 	cmd := exec.Command(bin, args...)
+	if m.browserStderr != nil {
+		cmd.Stderr = m.browserStderr
+	}
 	setupProcess(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -140,7 +144,7 @@ func (m *Manager) start(ctx context.Context, name, mode string) (*process, error
 	for {
 		select {
 		case <-p.done:
-			return nil, fmt.Errorf("%s exited before CDP was ready; check browser path and display", name)
+			return nil, fmt.Errorf("%s (%s, %s) exited before CDP was ready; check BROWSER_HUB_BROWSER and display", name, bin, cmd.ProcessState)
 		case <-ctx.Done():
 			err := p.stop()
 			return nil, errors.Join(fmt.Errorf("waiting for CDP: %w", ctx.Err()), err)

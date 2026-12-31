@@ -18,7 +18,7 @@ Browser Hub 在本机管理多套持久化浏览器配置。你可以让 Agent �
 | Linux | `make build` | `scripts/systemd.sh install` | `~/.local/bin/bh` |
 | Windows PowerShell | `go build -trimpath -o bin/bh.exe ./cmd/bh` | `.\scripts\task.ps1 install` | `$env:LOCALAPPDATA\BrowserHub\bh.exe` |
 
-把命令所在目录加入 PATH，或使用绝对路径。没有服务管理器时用 `bh serve` 在前台运行，另开终端操作。Linux 有头模式需要可用的图形会话。更新或卸载服务前先保存工作。
+把命令所在目录加入 PATH，或使用绝对路径。macOS 和 Windows 优先选择 Edge，Linux 优先选择 Google Chrome。需要指定浏览器时，在服务环境中设置 `BROWSER_HUB_BROWSER` 为可执行文件的绝对路径。没有服务管理器时用 `bh serve` 在前台运行，另开终端操作。Linux 有头模式需要可用的图形会话。更新或卸载服务前先保存工作。
 
 ```sh
 bh start agent
