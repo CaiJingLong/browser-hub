@@ -1,0 +1,10 @@
+/bin/
+/dist/
+*.log
+.DS_Store
+.env
+.env.*
+.browser-hub/
+node_modules/
+coverage.out
+*.test

@@ -1,0 +1,295 @@
+// Package hub manages only browser processes spawned by this daemon.
+package hub
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+type Profile struct {
+	Name string
+	Mode string
+	PID  int
+	HTTP string
+	WS   string
+	Key  string `json:",omitempty"`
+}
+type process struct {
+	Profile
+	cmd  *exec.Cmd
+	done chan struct{}
+}
+type Manager struct {
+	Home, Browser, DailyKey string
+	mu                      sync.Mutex
+	running                 map[string]*process
+	closed                  bool
+}
+
+var namePattern = regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$")
+var wsPath = regexp.MustCompile("^/devtools/browser/[a-zA-Z0-9-]+$")
+
+func parsePort(b []byte) (string, string, error) {
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 2 || !wsPath.MatchString(lines[1]) {
+		return "", "", errors.New("invalid DevToolsActivePort")
+	}
+	port, err := strconv.Atoi(lines[0])
+	if err != nil || port <= 0 || port > 65535 {
+		return "", "", errors.New("invalid browser port")
+	}
+	host := "127.0.0.1:" + strconv.Itoa(port)
+	return "http://" + host, "ws://" + host + lines[1], nil
+}
+
+func executable() string {
+	for _, s := range systemBrowsers() {
+		if p, err := exec.LookPath(s); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+func (p *process) exited() bool {
+	select {
+	case <-p.done:
+		return true
+	default:
+		return false
+	}
+}
+func (p *process) stop() error {
+	if p.exited() {
+		return nil
+	}
+	// Let Chromium flush its profile and release the singleton before relaunch.
+	if p.WS != "" {
+		dialer := websocket.Dialer{HandshakeTimeout: 2 * time.Second}
+		if conn, _, err := dialer.Dial(p.WS, nil); err == nil {
+			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			err = conn.WriteJSON(map[string]any{"id": 1, "method": "Browser.close"})
+			_ = conn.Close()
+			if err == nil {
+				select {
+				case <-p.done:
+					return nil
+				case <-time.After(5 * time.Second):
+				}
+			}
+		}
+	}
+	if err := terminate(p.cmd.Process); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return err
+	}
+	select {
+	case <-p.done:
+		return nil
+	case <-time.After(12 * time.Second):
+		return errors.New("browser still closing; refusing to reuse the profile")
+	}
+}
+
+func (m *Manager) start(ctx context.Context, name, mode string) (*process, error) {
+	bin := m.Browser
+	if bin == "" {
+		bin = executable()
+	}
+	if bin == "" {
+		return nil, errors.New("no browser found; set BROWSER_HUB_BROWSER to an executable path")
+	}
+	dir := filepath.Join(m.Home, "profiles", name)
+	if err := privateDir(dir); err != nil {
+		return nil, err
+	}
+	// Never trust a port file left by an earlier browser or profile owner.
+	portFile := filepath.Join(dir, "DevToolsActivePort")
+	if err := checkLock(filepath.Join(dir, "SingletonLock")); err != nil {
+		return nil, err
+	}
+	prior, _ := os.ReadFile(portFile)
+	args := []string{"--user-data-dir=" + dir, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--no-first-run", "--no-default-browser-check", "--restore-last-session"}
+	if mode == "headless" {
+		args = append(args, "--headless=new")
+	}
+	cmd := exec.Command(bin, args...)
+	setupProcess(cmd)
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	p := &process{Profile: Profile{Name: name, Mode: mode, PID: cmd.Process.Pid}, cmd: cmd, done: make(chan struct{})}
+	go func() { _ = cmd.Wait(); close(p.done) }()
+	m.running[name] = p
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-p.done:
+			return nil, fmt.Errorf("%s exited before CDP was ready; check browser path and display", name)
+		case <-ctx.Done():
+			err := p.stop()
+			return nil, errors.Join(fmt.Errorf("waiting for CDP: %w", ctx.Err()), err)
+		case <-tick.C:
+			data, err := os.ReadFile(portFile)
+			if err != nil || string(data) == string(prior) {
+				continue
+			}
+			httpURL, ws, err := parsePort(data)
+			if err != nil {
+				continue
+			}
+			var version struct{ WebSocketDebuggerURL string }
+			if readJSON(ctx, httpURL+"/json/version", &version) == nil && version.WebSocketDebuggerURL == ws && !p.exited() {
+				p.HTTP = httpURL
+				p.WS = ws
+				return p, nil
+			}
+		}
+	}
+}
+
+func (m *Manager) Do(ctx context.Context, op, name string) ([]Profile, error) {
+	if op != "list" && !namePattern.MatchString(name) {
+		return nil, errors.New("use a lowercase name starting with a letter, up to 40 letters, digits, - or _")
+	}
+	if name == "daily" {
+		if op != "status" {
+			return nil, errors.New("daily is externally owned; only status and cdp are available")
+		}
+		return m.daily(ctx)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return nil, errors.New("daemon stopping")
+	}
+	if m.running == nil {
+		m.running = map[string]*process{}
+	}
+	for id, p := range m.running {
+		if p.exited() {
+			delete(m.running, id)
+		}
+	}
+	if op == "list" {
+		out := []Profile{}
+		for _, p := range m.running {
+			out = append(out, p.Profile)
+		}
+		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+		return out, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	p := m.running[name]
+	if p != nil && p.WS == "" && op != "stop" {
+		return nil, errors.New("previous browser is still stopping")
+	}
+	switch op {
+	case "status":
+		if p == nil {
+			return nil, fmt.Errorf("%s is stopped", name)
+		}
+	case "stop":
+		if p != nil {
+			if err := p.stop(); err != nil {
+				return nil, err
+			}
+			delete(m.running, name)
+		}
+		return []Profile{{Name: name, Mode: "stopped"}}, nil
+	case "start", "show", "hide":
+		mode := "headless"
+		if op == "show" {
+			mode = "headed"
+		}
+		if p != nil && p.Mode != mode && op != "start" {
+			if err := p.stop(); err != nil {
+				return nil, err
+			}
+			delete(m.running, name)
+			p = nil
+		}
+		if p == nil {
+			var err error
+			if p, err = m.start(ctx, name, mode); err != nil {
+				return nil, err
+			}
+		}
+	default:
+		return nil, errors.New("unknown operation")
+	}
+	return []Profile{p.Profile}, nil
+}
+
+func (m *Manager) Close() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.closed = true
+	var wg sync.WaitGroup
+	for _, p := range m.running {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = p.stop() }()
+	}
+	wg.Wait()
+}
+
+const relay = "127.0.0.1:19988"
+
+// Extension deliberately excludes account email and tab details.
+type Extension struct {
+	Browser, StableKey string
+	InventoryReady     bool
+	ExtensionID        string `json:"extensionId,omitempty"`
+}
+
+func Extensions(ctx context.Context) ([]Extension, error) {
+	var status struct{ Extensions []Extension }
+	if err := readJSON(ctx, "http://"+relay+"/extensions/status", &status); err != nil {
+		return nil, err
+	}
+	return status.Extensions, nil
+}
+
+func (m *Manager) daily(ctx context.Context) ([]Profile, error) {
+	if m.DailyKey == "" {
+		return nil, errors.New("daily disabled; set BROWSER_HUB_DAILY_KEY on the daemon")
+	}
+	items, err := Extensions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return dailyRoute(m.DailyKey, items)
+}
+
+func dailyRoute(key string, items []Extension) ([]Profile, error) {
+	var found string
+	for _, e := range items {
+		if key != "" && e.StableKey == key && e.InventoryReady && e.ExtensionID != "" {
+			if found != "" {
+				return nil, errors.New("ambiguous daily browser")
+			}
+			found = e.ExtensionID
+		}
+	}
+	if found == "" {
+		return nil, errors.New("selected Playwriter extension is offline or not ready")
+	}
+	return []Profile{{Name: "daily", Mode: "external", Key: key, WS: "ws://" + relay + "/cdp?extensionId=" + url.QueryEscape(found)}}, nil
+}
