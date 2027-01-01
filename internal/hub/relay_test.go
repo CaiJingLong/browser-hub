@@ -90,6 +90,24 @@ func TestDetectPlaywriterAndSourcePriority(t *testing.T) {
 
 	// 5. 移除独立管理包后应清理目录并回退配置
 	m := Manager{Home: home}
+	// 验证 RelayPackages(false) 常驻缓存，只有 refresh=true 或配置变更后才重新扫描
+	cached1 := m.RelayPackages(t.Context(), false)
+	if cached1.ManagedPath != managedBin {
+		t.Fatalf("expected managed bin on first scan: %+v", cached1)
+	}
+	if err := os.RemoveAll(filepath.Join(home, "relay")); err != nil {
+		t.Fatal(err)
+	}
+	cached2 := m.RelayPackages(t.Context(), false)
+	if cached2.ManagedPath != managedBin {
+		t.Fatalf("expected cached result without rescan, got %+v", cached2)
+	}
+	refreshed := m.RelayPackages(t.Context(), true)
+	if refreshed.ManagedPath != "" {
+		t.Fatalf("expected refresh=true to rescan disk, got %+v", refreshed)
+	}
+	// 重新写入独立包继续测试移除逻辑
+	managedBin = makeFakePlaywriterPackage(t, filepath.Join(home, "relay"), "0.17.0")
 	if _, err := m.SetRelaySource(t.Context(), "managed"); err != nil {
 		t.Fatal(err)
 	}

@@ -34,9 +34,14 @@ case "${1:-}" in
    plutil -lint "$tmp"
    if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
    install -m 755 "$root/bin/bh" "$target.new"
+   if [[ -n "${BROWSER_HUB_CODESIGN_ID:-}" ]]; then
+     codesign --force --sign "$BROWSER_HUB_CODESIGN_ID" --identifier "$label" "$target.new"
+   fi
    mv "$target.new" "$target"
    [[ -L "$link" ]] || ln -s "$target" "$link"
-   mv "$tmp" "$plist"
+   if [[ ! -f "$plist" ]] || ! cmp -s "$tmp" "$plist"; then
+     mv "$tmp" "$plist"
+   fi
    launchctl bootstrap "$domain" "$plist"
    for ((i=0;i<80;i++)); do
      if BROWSER_HUB_HOME="$HOME/.browser-hub" "$link" list >/dev/null 2>&1; then

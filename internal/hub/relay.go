@@ -158,11 +158,11 @@ func (m *Manager) invalidateRelayPackages() {
 	m.pkgMu.Unlock()
 }
 
-// RelayPackages 返回上游包检测结果；refresh 为 false 时 60 秒内复用缓存避免高频轮询反复调用外部包管理器。
+// RelayPackages 返回上游包检测结果；默认首次探测后常驻缓存，仅在 refresh=true、装卸包或来源配置变化时重扫，避免中台轮询反复派生子进程。
 func (m *Manager) RelayPackages(ctx context.Context, refresh bool) RelayPackages {
 	_, selected := m.relaySettings()
 	m.pkgMu.Lock()
-	if !refresh && !m.pkgAt.IsZero() && time.Since(m.pkgAt) < 60*time.Second &&
+	if !refresh && !m.pkgAt.IsZero() &&
 		m.pkgCache.Selected == selected && m.pkgCache.EnvOverride == m.Playwriter {
 		cached := m.pkgCache
 		m.pkgMu.Unlock()
