@@ -4,9 +4,17 @@
 
 Browser Hub 在本机管理多套持久化浏览器配置。你可以让 Agent 在独立的 Edge 中后台工作，遇到需要手动处理的步骤时打开窗口，处理完再切回无头模式。日常浏览器需要单独配对。
 
-## 复制给 Agent 的安装提示词
+## 一句话交给 Agent 安装
 
-> 请从 https://github.com/CaiJingLong/browser-hub 为这台电脑安装 Browser Hub。自动识别操作系统、CPU 架构、用户会话及可用浏览器，先读最新 README 和安装脚本。已有仓库就复用，保留本地修改。检查 Go 1.26 及以上版本和 Edge、Chromium 或 Chrome，完成编译和测试。建议设置为开机登录后自启，权限允许时按系统选用 LaunchAgent、Windows 任务计划程序或 systemd 用户服务安装并启动。没有可用的用户服务管理器时先用前台模式验证并说明原因。默认使用名为 agent 的独立持久化无头配置，CDP 只在本机使用。未经我同意不要接入日常浏览器或修改其他 Agent 配置。检查服务状态和 CDP 地址，用临时本地测试页验证重启后数据仍在。告诉我如何用 `bh ui` 打开管理中台、通过 Playwriter 接入 MCP、切换有头和无头、查询状态及保留数据卸载，最后列出实测命令、安装路径、自启状态和未完成的检查。
+> 请把 https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub 中的 browser-hub Skill 安装到当前 Agent，立即读取 SKILL.md 并按本机系统安装或复用 Browser Hub，启用当前用户登录自启，启动独立无头实例 agent，验证本机 CDP 和重启后数据保留，报告版本、安装路径和自启状态。不要配对日常浏览器或改动其他 Agent。
+
+也可以用 [Skills CLI](https://github.com/vercel-labs/skills) 单独为 Codex 安装 [Skill](skills/browser-hub/SKILL.md)。这条终端命令只安装 Skill，服务由 Agent 按需部署。
+
+```sh
+npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex -y
+```
+
+其他客户端可将 `codex` 换成 Skills CLI 支持的 Agent 名。安装后可直接说「用 $browser-hub 检查服务和 agent 实例」「把刷新间隔改成 30 秒」或「检查新版，暂不升级」。需要手动操作时让 Agent 把指定实例切到有头模式，处理完再切回无头。
 
 ## 打开管理中台
 

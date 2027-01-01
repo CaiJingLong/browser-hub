@@ -1,0 +1,31 @@
+# Connections and settings
+
+## Dashboard
+
+Use `bh ui` to open the console on request. Its default origin is `http://127.0.0.1:19989`. Reopening with the CLI rotates the private link. Authorization expires in eight hours or when the service stops. Avoid opening or sharing the management page through a managed session.
+
+For a read-only check use `node "<skill-dir>/scripts/manage.mjs" doctor`. For a requested setting change, the helper uses the local dashboard API, which renews dashboard authorization. Use only the supplied settings. Examples follow.
+
+```sh
+node "<skill-dir>/scripts/manage.mjs" settings refresh=30
+node "<skill-dir>/scripts/manage.mjs" settings port=19990 mode=headless
+node "<skill-dir>/scripts/manage.mjs" label STABLE_KEY "Work Edge" --pin
+```
+
+Refresh accepts 0 (manual), 5, 10, 30 or 60 seconds. Mode is `headed` or `headless` and applies to new instances created in the UI. A port change moves the dashboard only. Verify the new origin and run `bh ui` when the user wants to view it. A failed bind keeps the original settings. Check the reported process owner before acting. Never kill a process by port alone. Without Node, use the dashboard settings and pairing dialogs. Preferences are in `browsers.json` at the service data root.
+
+## Daily browser
+
+Use only for an explicit request. Leave an unpaired browser unpaired during ordinary setup. The [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) requires review and consent in the intended profile. Use the [Playwriter CLI](https://github.com/remorses/playwriter) and its local relay on 127.0.0.1:19988. If needed start `playwriter serve --host 127.0.0.1` once.
+
+Run `bh extensions` to identify ready extensions. When ambiguous, compare the inventory before and after the user shares a harmless intended page using the extension. A new shared target is a hint. Confirm the intended instance before `bh pair STABLE_KEY`. Labels and pinning do not grant access. If `BROWSER_HUB_DAILY_KEY` is set on the supervisor, it takes precedence. Verify `bh status daily` and `bh cdp daily`. A connected extension with zero shared targets does not imply access to a page. The relay implements a subset of CDP. Browser debugging indicators may appear.
+
+`bh unpair` forgets the saved selection. Disconnect the extension to revoke existing access. Do not issue lifecycle commands against daily.
+
+## Connect another agent
+
+Use the managed CDP endpoint directly when supported. For MCP, install Playwriter separately if needed. The tested CLI version is 0.17.0. Start the chosen profile, then configure only the requested client, preserving unrelated entries. Launch the absolute `bh` binary with arguments `["mcp","agent"]` over stdio, substituting the selected profile. If needed set `BROWSER_HUB_PLAYWRITER` to the absolute Playwriter executable in the MCP client's environment. Verify with `browser_status`. Only trusted clients should receive `browser_execute`. Reconnect after a mode change. Never embed CDP URLs or dashboard credentials in a persistent configuration.
+
+## Troubleshooting
+
+For a stopped service check the installer status and the service manager first. If the browser fails to launch, verify the executable, display and profile ownership. Do not remove locks for a live or unknown process. A locked desktop may prevent manual interaction. Do not bypass consent prompts, expose remote debugging to a network or use unrelated browser sessions.

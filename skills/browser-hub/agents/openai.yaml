@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Hub"
+  short_description: "Install and manage local Browser Hub services"
+  default_prompt: "Use $browser-hub to check this computer, install Browser Hub if needed, and verify a persistent headless profile."

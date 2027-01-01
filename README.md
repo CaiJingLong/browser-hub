@@ -4,9 +4,19 @@
 
 Browser Hub gives local tools a named browser to work with. Start a persistent Edge or Chromium profile in the background, open it for a manual step, then return to headless mode. A separate, opt-in route connects to a browser you already use.
 
-## Give this prompt to your agent
+## Install with one agent prompt
 
-> Install Browser Hub from https://github.com/CaiJingLong/browser-hub on this computer. Detect my OS, CPU, user session and available browsers, read the current README and inspect the installer. Reuse an existing checkout without overwriting local changes. Check Go 1.26+ and Edge, Chromium or Chrome, then build and test the CLI. Recommend automatic startup at sign-in and set it up for my user with the matching LaunchAgent, Task Scheduler task or systemd user unit if permitted. If no user service manager is available, run in the foreground and explain what is missing. Keep the default browser profile separate, use a persistent headless profile named agent and keep CDP local. Do not pair my daily browser or change other agents without my approval. Verify the service, start the profile, check CDP discovery, restart it and confirm persistence using a disposable local test page. Show me how to open the dashboard with `bh ui`, connect an MCP client with Playwriter, switch between headed and headless modes, check status and uninstall while retaining data. Report the tested commands, installed paths, startup state and any incomplete checks.
+> Install the browser-hub skill from https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub for this agent. Read SKILL.md now, detect my platform, install or reuse Browser Hub, enable startup at sign-in for my user, start an isolated headless profile named agent, verify local CDP and persistence across restart, and report the version, paths and startup status. Leave my daily browser and other agents unchanged.
+
+To install just the [skill](skills/browser-hub/SKILL.md) for Codex with the [Skills CLI](https://github.com/vercel-labs/skills), run the following command. The agent can then install and manage the service on demand.
+
+```sh
+npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex -y
+```
+
+Replace `codex` with another supported agent ID if needed. Try “Use $browser-hub to check my service and verify the agent profile”, “Set the dashboard refresh interval to 30 seconds” or “Check for updates without installing them”.
+
+## CLI example
 
 ```sh
 bh start research

@@ -22,6 +22,8 @@ go version -m "$dir/bin/$binary" | grep -F "GOARCH=$arch"
 cp "scripts/$installer" "$dir/scripts/"
 cp LICENSE THIRD_PARTY_LICENSES.txt README*.md SECURITY.md CONTRIBUTING.md "$dir/"
 cp docs/* "$dir/docs/"
+mkdir -p "$dir/skills"
+cp -R skills/browser-hub "$dir/skills/"
 goroot=$(go env GOROOT)
 license="$goroot/LICENSE"
 if [[ ! -f "$license" ]]; then license="$goroot/../LICENSE"; fi

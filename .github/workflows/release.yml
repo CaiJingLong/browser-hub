@@ -53,8 +53,10 @@ jobs:
               if [[ "$os" == windows ]]; then
                 unzip -tq "$base.zip"
                 unzip -Z1 "$base.zip" | grep -Fx "$base/bin/bh.exe"
+                unzip -Z1 "$base.zip" | grep -Fx "$base/skills/browser-hub/SKILL.md"
               else
                 tar tzf "$base.tar.gz" | grep -Fx "$base/bin/bh"
+                tar tzf "$base.tar.gz" | grep -Fx "$base/skills/browser-hub/SKILL.md"
               fi
             done
           done

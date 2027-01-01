@@ -43,6 +43,10 @@ jobs:
         env:
           BH_BROWSER_TEST: '1'
         run: go test -v -count=1 -run TestBrowserLifecycle ./internal/hub
+      - name: Verify standalone agent skill against an isolated supervisor
+        env:
+          BH_SKILL_TEST: '1'
+        run: go test -v -count=1 -run TestAgentSkill ./cmd/bh
 
   package:
     runs-on: ubuntu-latest
