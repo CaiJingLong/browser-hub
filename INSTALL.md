@@ -27,7 +27,7 @@ Adapt this prompt to the user's language and remove answered parts.
 Skip to section 3 for a Skill-only request. Reuse a working installation. For a new installation, choose one source.
 
 - **Release.** Use [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). Select `browser-hub-vX.Y.Z-OS-ARCH` using `macos`, `linux` or `windows` and `amd64` (Intel/AMD x64) or `arm64` (Apple silicon or ARM64). Windows uses ZIP, Unix uses tar.gz. Compare the exact filename and SHA-256 with the same release's SHA256SUMS using `shasum -a 256`, `sha256sum` or PowerShell `Get-FileHash -Algorithm SHA256`. Stop on mismatch. Extract and enter the directory containing bin and scripts. No Go toolchain is needed.
-- **Source.** Before the first release, if no matching archive exists, or when requested, reuse the correct checkout or run `git clone https://github.com/CaiJingLong/browser-hub.git` and enter `browser-hub`. Preserve local changes and record the revision. Inspect the installer. With Go 1.26+ run `go test ./...`, then `go build -trimpath -o bin/bh ./cmd/bh` on Unix or `go build -trimpath -o bin/bh.exe ./cmd/bh` on Windows.
+- **Source.** When no matching archive exists, or when requested, reuse the correct checkout or run `git clone https://github.com/CaiJingLong/browser-hub.git` and enter `browser-hub`. Preserve local changes and record the revision. Inspect the installer. With Go 1.26+ run `go test ./...`, then `go build -trimpath -o bin/bh ./cmd/bh` on Unix or `go build -trimpath -o bin/bh.exe ./cmd/bh` on Windows.
 
 Check `./bin/bh version` or `.\bin\bh.exe version`. A source version or CI build does not imply a published release. The core archive excludes the Skill, MCP adapter, browser and Playwriter.
 

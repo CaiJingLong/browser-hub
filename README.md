@@ -1,5 +1,6 @@
 # Browser Hub
 
+[![Release](https://img.shields.io/github/v/release/CaiJingLong/browser-hub)](https://github.com/CaiJingLong/browser-hub/releases/latest)
 [![CI](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml)
 [![Optional integrations](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -89,7 +90,7 @@ Settings persist in `~/.browser-hub/browsers.json`. Change the port, refresh int
 
 ## Packages and updates
 
-Use `bh version` to see the installed version and `bh update` or `bh update --check` to check [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). Before the first release, source builds compare their base revision to main when Git is available. Checks never replace the binary or restart the service. Download the matching package, verify SHA256SUMS and extract it. Run the platform installer below from the extracted directory. No Go toolchain is needed for packaged binaries.
+Use `bh version` to see the installed version and `bh update` or `bh update --check` to check [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). For source builds without a published release tag, checks fall back to comparing the base revision against main when Git is available. Checks never replace the binary or restart the service. Download the matching package, verify SHA256SUMS and extract it. Run the platform installer below from the extracted directory. No Go toolchain is needed for packaged binaries.
 
 ## Configuration
 

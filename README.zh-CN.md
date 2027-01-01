@@ -1,5 +1,6 @@
 # Browser Hub
 
+[![Release](https://img.shields.io/github/v/release/CaiJingLong/browser-hub)](https://github.com/CaiJingLong/browser-hub/releases/latest)
 [![CI](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml)
 [![Optional integrations](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -50,7 +51,7 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 
 ## 安装包与版本检查
 
-运行 `bh version` 查看版本，`bh update` 或 `bh update --check` 检查 [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases)。检查不会安装或重启服务。首次发布前，源码构建会在 Git 可用时比较 main 的提交。
+运行 `bh version` 查看版本，`bh update` 或 `bh update --check` 检查 [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases)。检查不会安装或重启服务。无对应发布标签的源码构建会在 Git 可用时回退比较 main 的提交。
 
 从[安装指南](INSTALL.zh-CN.md) 选择发布包或源码。启用登录自启后只启动服务，浏览器按需启动。各平台的核心包不含 Skill 或 MCP 适配器。
 

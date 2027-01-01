@@ -27,7 +27,7 @@
 只装 Skill 可直接跳至第 3 节。已有可用服务时复用它。需要新的核心时选择一种来源。
 
 - **发布包。** 在 [Releases](https://github.com/CaiJingLong/browser-hub/releases) 选择 `browser-hub-vX.Y.Z-系统-架构`。macOS 和 Linux 使用 `.tar.gz`，Windows 使用 `.zip`。系统名为 `macos`、`linux` 或 `windows`。Intel/AMD 64 位选 `amd64`，Apple 芯片及其他 ARM64 设备选 `arm64`。用同一版本的 `SHA256SUMS` 核对文件名与 SHA-256。macOS 可用 `shasum -a 256`，Linux 用 `sha256sum`，PowerShell 用 `Get-FileHash -Algorithm SHA256`。不一致时停止。解压进入包含 `bin` 和 `scripts` 的目录，无需 Go。
-- **源码。** 尚无正式版、缺少匹配包或明确选择源码时，复用正确的仓库或运行 `git clone https://github.com/CaiJingLong/browser-hub.git`，进入 `browser-hub`。保留本地改动，记录提交号。检查 Go 1.26+ 和安装脚本，执行 `go test ./...`。macOS/Linux 执行 `go build -trimpath -o bin/bh ./cmd/bh`，Windows 执行 `go build -trimpath -o bin/bh.exe ./cmd/bh`。
+- **源码。** 缺少匹配包或明确选择源码时，复用正确的仓库或运行 `git clone https://github.com/CaiJingLong/browser-hub.git`，进入 `browser-hub`。保留本地改动，记录提交号。检查 Go 1.26+ 和安装脚本，执行 `go test ./...`。macOS/Linux 执行 `go build -trimpath -o bin/bh ./cmd/bh`，Windows 执行 `go build -trimpath -o bin/bh.exe ./cmd/bh`。
 
 验证 `./bin/bh version` 或 `.\bin\bh.exe version`。正式版发布之前，源码版本号和 CI 构建不代表已发布。核心包不含 Skill、MCP 适配器、浏览器或 Playwriter。
 
