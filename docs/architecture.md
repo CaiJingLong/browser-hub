@@ -50,7 +50,7 @@ A graceful daemon exit closes its managed children. A crashed daemon can leave a
 
 `daily` is reserved. The operator supplies one stable installation key. Each lookup requires exactly one ready match in the local extension inventory. Ambiguous, missing and offline routes fail. The WebSocket URL selects the current extension connection ID. A browser key is a routing hint, not proof of identity.
 
-The supervisor never launches or closes the daily browser. The Playwriter extension and relay control supported CDP operations and tab sharing. No automatic fallback from a failed managed launch to a user's signed-in browser is allowed.
+The supervisor never launches or closes the daily browser. The Playwriter extension and relay control supported CDP operations and tab sharing. When the paired extension is online with zero shared targets (`ActiveTargets == 0`), existing unshared tabs remain isolated and unreadable, while a connected `daily` client can still use zero-shared start (`context.newPage()`) to create a fresh controlled tab that inherits the profile's signed-in session and close only the tab it created. Existing open tabs are exposed only when explicitly shared via the extension. Accordingly, fully revoking access requires disconnecting or disabling the extension rather than only unpairing or clearing shared tabs. No automatic fallback from a failed managed launch to a user's signed-in browser is allowed.
 
 ## Optional integrations
 

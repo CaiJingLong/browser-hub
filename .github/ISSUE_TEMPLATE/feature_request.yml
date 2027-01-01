@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an enhancement for Browser Hub
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case / problem
+      description: Describe the workflow or problem you want to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you envision this working (CLI, dashboard, CDP, Skill, or MCP).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional notes on workarounds or scope boundaries.

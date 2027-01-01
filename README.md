@@ -1,8 +1,22 @@
 # Browser Hub
 
+[![CI](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml)
+[![Optional integrations](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](INSTALL.md)
+
 [Install](INSTALL.md) · [中文说明](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-Browser Hub gives local tools a named browser to work with. Start a persistent Edge or Chromium profile in the background, open it for a manual step, then return to headless mode. A separate, opt-in route connects to a browser you already use.
+Browser Hub gives local AI agents, Playwright scripts, and CDP clients a named browser to work with. Start a persistent Edge, Chrome, or Chromium profile in the background, switch to a visible window for login or 2FA, then return to headless mode. A separate, opt-in `daily` route lets trusted clients borrow your everyday browser's signed-in session via zero-shared new tabs—or act on an explicitly shared tab—without copying your profile.
+
+## Highlights
+
+- **Persistent named profiles** — isolate accounts and cookies under `~/.browser-hub/profiles/<name>`, managed by a lightweight local Go supervisor (`bh`).
+- **Headless ↔ headed switching** — run background automation with `bh start`, pop open a real window with `bh show` for manual steps, and return to headless with `bh hide`.
+- **Native CDP discovery** — `bh cdp <name>` returns a standard local WebSocket endpoint for Playwright, Puppeteer, or any Chrome DevTools Protocol client.
+- **Daily browser with zero-shared start (`daily`)** — pair your existing Edge/Chromium browser once via Playwriter, keep personal tabs private (`ActiveTargets: 0`), and open fresh controlled tabs with `context.newPage()` that reuse your signed-in session.
+- **Local web dashboard** — manage profiles, display modes, CDP endpoints, settings, and extension pairing at `bh ui`.
+- **Modular by design** — core works standalone with zero Node.js dependency; the [Agent Skill](skills/browser-hub/SKILL.md) and [MCP adapter](mcp/) are completely optional.
 
 ## Install with one agent prompt
 
@@ -111,12 +125,33 @@ Existing `bh mcp NAME` configurations can use the separately installed adapter t
 
 ## Pair a daily browser
 
-1. Install the Playwriter CLI and review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required. Start the local relay with `playwriter serve --host 127.0.0.1` if it is not running. Open the pairing dialog before sharing a page.
-2. Enable the extension on a page you want to share. Run `bh extensions` and identify the intended `StableKey`. Compare the newly shared count, local label and key suffix. Avoid guessing by position.
+1. Install the Playwriter CLI and review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required. Start the local relay with `playwriter serve --host 127.0.0.1` if it is not running.
+2. Run `bh extensions` or open the pairing dialog in `bh ui` to identify the intended `StableKey`. When multiple browser instances are connected, temporarily share a harmless ordinary page with the extension and compare the newly shared count, local label, and key suffix (you can unshare that tab right after pairing). Avoid guessing by position.
 3. Select the intended extension in `bh ui` or run `bh pair STABLE_KEY`. The selection is stored in the service data directory as `daily.key`. An explicit `BROWSER_HUB_DAILY_KEY` overrides the saved selection and disables pairing changes until removed.
 4. Run `bh cdp daily` for the extension-backed URL or set the standalone adapter arguments to `["daily"]`. The extension supports a subset of native CDP. The browser may display its debugging indicator.
 
-Run `bh unpair` to forget a saved selection. Disconnect the extension to end existing access. See [Security](SECURITY.md) before granting access. Browser Hub does not use ChatGPT's private extension or copy user profiles.
+Once paired and online, `daily` supports two workflows:
+
+- **Zero-shared start** (recommended when you only want the daily browser's signed-in session): leave your personal tabs unshared (`ActiveTargets: 0`). A client attached to `bh cdp daily` can call `context.newPage()` directly to open a fresh controlled tab that inherits the profile's cookies and login state while keeping your other existing tabs isolated and invisible, then close only the tab it created.
+- **Share an existing tab**: click the Playwriter extension icon on a specific open page only when you want the client to inspect or continue working in that tab.
+
+```js
+import { chromium } from 'playwright'
+import { execFileSync } from 'node:child_process'
+
+const endpoint = execFileSync('bh', ['cdp', 'daily'], { encoding: 'utf8' }).trim()
+const browser = await chromium.connectOverCDP(endpoint)
+const page = await browser.contexts()[0].newPage()
+try {
+  await page.goto('https://github.com/notifications', { waitUntil: 'domcontentloaded' })
+  console.log(await page.title())
+} finally {
+  await page.close()    // close only the controlled tab created by this client
+  await browser.close() // disconnect CDP without closing your daily browser
+}
+```
+
+Run `bh unpair` to forget a saved selection. Because an online, paired extension can still open new tabs in your daily profile even with zero shared tabs, disconnect or disable the extension to fully revoke access. See [Security](SECURITY.md) before granting access. Browser Hub does not use ChatGPT's private extension or copy user profiles.
 
 ## Development and license
 

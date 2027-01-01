@@ -1,8 +1,22 @@
 # Browser Hub
 
+[![CI](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/ci.yml)
+[![Optional integrations](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml/badge.svg)](https://github.com/CaiJingLong/browser-hub/actions/workflows/integrations.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](INSTALL.zh-CN.md)
+
 [安装指南](INSTALL.zh-CN.md) · [English](README.md) · [架构设计](docs/architecture.md) · [依赖说明](docs/dependencies.md) · [安全边界](SECURITY.md)
 
-Browser Hub 在本机管理多套持久化浏览器配置。你可以让 Agent 在独立的 Edge 中后台工作，遇到需要手动处理的步骤时打开窗口，处理完再切回无头模式。日常浏览器需要单独配对。
+Browser Hub 在本机为 AI Agent、Playwright 脚本与各类 CDP 客户端管理多套持久化浏览器配置。你可以让 Agent 在独立的 Edge / Chrome / Chromium 中后台工作，遇到登录或验证码等手动步骤时切换成可见窗口，处理完再切回无头模式；需要借用日常浏览器登录态时，也可通过显式配对的 `daily` 通道零共享起手新建受控标签页，或按需共享指定已有标签页，全程无需复制个人配置目录。
+
+## 核心能力
+
+- **持久化独立实例**：每套配置独立存放于 `~/.browser-hub/profiles/<名称>`，Cookie 与登录态互不干扰，由轻量级本地 Go 守护进程（`bh`）统一管理。
+- **无头 / 有头随时切换**：`bh start` 后台无头运行，`bh show` 弹出可见窗口完成人工操作，`bh hide` 切回无头继续执行。
+- **标准原生 CDP**：`bh cdp <名称>` 直接返回本机 CDP WebSocket 地址，开箱适配 Playwright、Puppeteer 等任意客户端。
+- **日常浏览器零共享起手（`daily`）**：配对日常浏览器一次后，平时保持 `0` 个共享标签页让原有个人页面全程隔离不可见；客户端可通过 `context.newPage()` 直接新建受控标签页复用登录态，任务结束只关闭自建标签页。
+- **本地中文管理中台**：运行 `bh ui` 即可管理实例启停、模式切换、CDP 地址复制、配置设置与日常浏览器配对。
+- **按需组合**：核心仅单个二进制文件、不依赖 Node.js；[Agent Skill](skills/browser-hub/SKILL.md) 与 [MCP 适配器](mcp/) 均为独立可选项。
 
 ## 一句话交给 Agent 安装
 
@@ -80,11 +94,32 @@ bh cdp agent
 
 MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏览器，切换模式后需要重新连接。多个 Agent 使用相同名称时共享浏览器数据，账号需要隔离时请使用不同名称。
 
-## 接入日常 Edge
+## 接入日常浏览器（daily）
 
-在日常 Edge 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需安装 Playwriter CLI 并用 `playwriter serve --host 127.0.0.1` 启动本机中继。先打开配对窗口，再在要共享的页面点击扩展图标。根据新增共享数、备注和尾号核对实例。日常连接可独立使用，不要求安装 MCP。
+在日常 Edge / Chrome 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需安装 Playwriter CLI 并用 `playwriter serve --host 127.0.0.1` 启动本机中继。日常连接可独立使用，不要求安装 MCP。
 
-在 `bh ui` 中点击「配对浏览器」，核对扩展标识和共享目标数后确认。也可用 `bh pair <StableKey>`，通过 `bh status daily` 或 `bh cdp daily` 验证。选择结果保存在服务数据目录下的 `daily.key`，无需重启。显示已连接只表示扩展就绪，仍需在扩展中选择共享页面。`bh unpair` 移除保存的选择。要撤销现有连接，还需断开扩展。
+在 `bh ui` 中点击「配对浏览器」或运行 `bh extensions` 确认目标扩展标识。若同时连接了多个浏览器实例难以区分，可先打开配对窗口再在任意普通网页点击扩展图标，根据新增共享数、备注和尾号核对目标（完成配对后可取消该页共享，保持零共享状态）。确认后在界面配对或执行 `bh pair <StableKey>`，再用 `bh status daily` 或 `bh cdp daily` 验证。选择结果保存在服务数据目录下的 `daily.key`，无需重启。配对完成且扩展在线后，支持两种使用方式：
+
+- **零共享起手（仅需借用日常登录态时推荐）**：平时无需把自己的个人标签页共享出来（共享目标数为 `0`）。客户端连接 `bh cdp daily` 后可直接调用 `context.newPage()` 新建受控标签页，自动复用日常浏览器的 Cookie 与登录态，同时保持你原有未共享标签页全程隔离不可见；任务完成后只关闭新建的标签页即可。
+- **按需共享现有页**：仅当需要客户端查看或接着操作你当前正在浏览的某个页面时，再点击该标签页的 Playwriter 扩展图标进行共享。
+
+```js
+import { chromium } from 'playwright'
+import { execFileSync } from 'node:child_process'
+
+const endpoint = execFileSync('bh', ['cdp', 'daily'], { encoding: 'utf8' }).trim()
+const browser = await chromium.connectOverCDP(endpoint)
+const page = await browser.contexts()[0].newPage()
+try {
+  await page.goto('https://github.com/notifications', { waitUntil: 'domcontentloaded' })
+  console.log(await page.title())
+} finally {
+  await page.close()    // 仅关闭本次新建的受控标签页
+  await browser.close() // 断开 CDP 连接，不会关闭日常浏览器
+}
+```
+
+`bh unpair` 仅移除保存的选择。正因零共享前提下只要扩展在线且已配对仍可新建复用日常登录态的标签页，若要彻底收回访问权限，还需在浏览器中断开或停用 Playwriter 扩展。
 
 如需固定日常浏览器，可在服务环境中设置 `BROWSER_HUB_DAILY_KEY`，它优先于保存的选择，设置后无法在管理页面更改配对。可选的 `BROWSER_HUB_BROWSER` 指定浏览器可执行文件绝对路径。macOS 安装或重新安装时传入环境变量。Linux 写入 `~/.config/browser-hub/service.env`，一行一个 `变量名=值`，执行 `systemctl --user restart browser-hub`。Windows 设置用户环境变量后注销并重新登录。
 

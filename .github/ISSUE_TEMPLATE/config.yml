@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security policy
+    url: https://github.com/CaiJingLong/browser-hub/blob/main/SECURITY.md
+    about: Please report security vulnerabilities privately rather than in public issues.
+  - name: Installation guide
+    url: https://github.com/CaiJingLong/browser-hub/blob/main/INSTALL.md
+    about: Component-by-component setup and troubleshooting for macOS, Windows, and Linux.

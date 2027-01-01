@@ -20,7 +20,7 @@ Adapt this prompt to the user's language and remove answered parts.
 | Start at sign-in | Current user's supervisor starts at login. Browsers launch on demand. | Core and a supported user session |
 | Agent Skill | Instructions for one selected agent | Can be installed alone. Optional diagnostic helper uses Node.js 22+. |
 | MCP | Profile-bound stdio tools for a selected client | Running core, separate `bh-mcp` and Playwriter CLI. Managed profiles need no extension. |
-| Daily browser | A subset of CDP via explicitly shared tabs | Core, Playwriter CLI, browser extension and pairing. Skill and MCP are optional. |
+| Daily browser | Reuse your daily browser's signed-in session (zero-shared start via new controlled tabs, or explicitly shared tabs) over a subset of CDP | Core, Playwriter CLI, browser extension and pairing. Skill and MCP are optional. |
 
 ## 1. Obtain the core
 
@@ -69,13 +69,13 @@ Reuse Playwriter or install it in the agreed scope. The tested combination uses 
 
 Reuse the Playwriter CLI from section 4 or install just that CLI. This route does not require bh-mcp. Review [extension permissions](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) with the user. The extension can access debugger and website data. Obtain consent for the intended browser and pages. If necessary start `playwriter serve --host 127.0.0.1`.
 
-Open the pairing dialog. Share an intended ordinary page using its extension icon. Check the increased target count, labels and key suffix. Never share the dashboard or guess by position. Pair the confirmed instance in the UI or with `bh extensions` and `bh pair STABLE_KEY`. Verify `bh status daily` and the shared-target count separately.
+Open the pairing dialog. If multiple browser instances are connected, temporarily share an intended ordinary page using its extension icon and check the increased target count, labels and key suffix (you can unshare it after pairing). Never share the dashboard or guess by position. Pair the confirmed instance in the UI or with `bh extensions` and `bh pair STABLE_KEY`. Verify `bh status daily` and the shared-target count separately. Once paired and online, you can keep zero existing tabs shared (keeping personal tabs isolated) and let clients open fresh controlled tabs via `context.newPage()` to reuse the daily signed-in session, or share a specific open tab only when the client needs to inspect or act on it.
 
 ## 6. Handoff and maintenance
 
 Report selections, reused and skipped components, versions, paths, startup status, completed checks and any unresolved steps. `bh update` only checks versions. For a requested upgrade verify the new archive, preserve service environment overrides, save work and run the new installer. Restore previously needed profiles and reconnect clients.
 
-For removal, replace `install` with `uninstall` in section 2. Data remains under `~/.browser-hub`. Remove a Skill through the selected agent. Remove MCP client entries and its binary separately. Playwriter may still be in use by the daily route. `bh unpair` forgets the saved choice. Disconnect the extension to end existing access. Leave user profiles intact.
+For removal, replace `install` with `uninstall` in section 2. Data remains under `~/.browser-hub`. Remove a Skill through the selected agent. Remove MCP client entries and its binary separately. Playwriter may still be in use by the daily route. `bh unpair` forgets the saved choice; because an online paired extension can still open new tabs even with zero shared tabs, disconnect or disable the extension to fully revoke access. Leave user profiles intact.
 ## Troubleshooting
 
 | Symptom | Check first |
@@ -84,6 +84,6 @@ For removal, replace `install` with `uninstall` in section 2. Data remains under
 | Dashboard unavailable | Run `bh ui` for fresh authorization. Check a reported port owner's PID before acting. The CLI can still work after a failed dashboard bind. |
 | Browser fails to launch | Check the browser executable, display session and profile owner. Leave live lock files intact. |
 | MCP adapter missing | Verify the user selected MCP, check `bh-mcp --version`, and set absolute executable paths. Older launcher configurations need the separate adapter. |
-| Daily browser ready but empty | Check the selected extension and the shared-target count separately. |
+| Daily browser ready but empty | Check the selected extension and the shared-target count separately. Zero shared targets keeps existing tabs private; share an existing tab to inspect it, or open a fresh controlled tab via `context.newPage()` for zero-shared start. |
 
 Dashboard port 19989 is configurable. The Playwriter relay uses 19988. Managed browser CDP ports are ephemeral. Each has a different role.

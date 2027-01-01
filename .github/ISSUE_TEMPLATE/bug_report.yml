@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible bug in Browser Hub (CLI, supervisor, dashboard, Skill, or MCP adapter)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove private tokens, dashboard links, CDP endpoints, and personal browsing data before submitting.
+        For security vulnerabilities, see `SECURITY.md` instead of opening a public issue.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Core CLI / Supervisor (bh)
+        - Local dashboard (bh ui)
+        - Daily browser (Playwriter relay / zero-shared start)
+        - Agent Skill (skills/browser-hub)
+        - Optional MCP adapter (bh-mcp)
+        - Install / Packaging scripts
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, CPU architecture, browser version, and `bh version` output.
+      placeholder: |
+        - OS & arch: macOS arm64 / Windows amd64 / Ubuntu 24.04 amd64
+        - `bh version`: Browser Hub v0.0.1
+        - Browser: Microsoft Edge / Google Chrome / Chromium
+        - Playwriter version (if applicable): 0.17.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal commands or actions to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: What you expected to happen and what happened instead.
+    validations:
+      required: true
