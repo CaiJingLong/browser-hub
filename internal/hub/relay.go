@@ -17,9 +17,9 @@ import (
 type RelayStatus struct {
 	Online         bool
 	Managed        bool
-	PID            int `json:",omitempty"`
+	PID            int    `json:",omitempty"`
 	RuntimeVersion string `json:",omitempty"`
-	RuntimePID     int `json:",omitempty"`
+	RuntimePID     int    `json:",omitempty"`
 	AutoStart      bool
 	Available      bool
 	Source         string `json:",omitempty"`
