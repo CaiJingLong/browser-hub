@@ -54,7 +54,18 @@ input{display:block;width:100%;border:1px solid #c7cee0;margin:7px 0}
 .candidate button{padding:7px 10px;white-space:nowrap}
 .candidate .identity{min-width:0}
 .candidate .plain{color:var(--brand)}
-#pin{width:auto}
+#pin,#relayAutoStart{width:auto;margin:0}
+label.check{display:flex;align-items:center;gap:8px;color:inherit;margin-top:12px}
+#relayActions button{padding:5px 10px;font-size:12px}
+.pkg-box{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8f9fd}
+.pkg-head{gap:6px;flex-wrap:wrap}
+.pkg-head button{padding:4px 8px;font-size:12px;color:var(--brand)}
+.pkg-controls{margin-top:8px;gap:8px}
+.pkg-controls input{margin:0;flex:1}
+.pkg-controls select{margin:0;width:110px}
+.pkg-actions{margin-top:8px;gap:8px;flex-wrap:wrap}
+.pkg-actions button{padding:6px 12px;font-size:12px}
+#relayLatestInfo{display:block;margin-top:6px;color:var(--brand)}
 #help{padding:0;width:25px;height:25px;border-radius:50%;color:#505975;font-weight:650}
 footer .bar{gap:14px}
 footer a{text-decoration:none}

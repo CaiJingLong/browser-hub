@@ -33,15 +33,21 @@ type process struct {
 	done chan struct{}
 }
 type Manager struct {
-	Home, Browser, DailyKey string
-	mu                      sync.Mutex
-	running                 map[string]*process
-	browserStderr           *os.File
-	closed                  bool
-	Dashboard               bool
-	panel                   *dashboard
-	prefsMu                 sync.Mutex
-	pairMu                  sync.Mutex
+	Home, Browser, DailyKey, Playwriter string
+	mu                                  sync.Mutex
+	running                             map[string]*process
+	browserStderr                       *os.File
+	closed                              bool
+	Dashboard                           bool
+	panel                               *dashboard
+	prefsMu                             sync.Mutex
+	pairMu                              sync.Mutex
+	relayAddr                           string
+	relayMu                             sync.Mutex
+	relayProc                           *relayProcess
+	pkgMu                               sync.Mutex
+	pkgCache                            RelayPackages
+	pkgAt                               time.Time
 }
 
 var namePattern = regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$")
@@ -251,7 +257,6 @@ func (m *Manager) Do(ctx context.Context, op, name string) ([]Profile, error) {
 
 func (m *Manager) Close() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.closed = true
 	if m.panel != nil {
 		_ = m.panel.server.Close()
@@ -261,6 +266,8 @@ func (m *Manager) Close() {
 		wg.Add(1)
 		go func() { defer wg.Done(); _ = p.stop() }()
 	}
+	m.mu.Unlock()
+	m.stopManagedRelay()
 	wg.Wait()
 }
 
@@ -292,14 +299,18 @@ func (m *Manager) daily(ctx context.Context) ([]Profile, error) {
 	if key == "" {
 		return nil, errors.New("daily disabled; use bh ui or bh pair STABLE_KEY")
 	}
-	items, err := Extensions(ctx)
+	items, err := m.extensions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return dailyRoute(key, items)
+	return dailyRouteAt(m.relayHost(), key, items)
 }
 
 func dailyRoute(key string, items []Extension) ([]Profile, error) {
+	return dailyRouteAt(relay, key, items)
+}
+
+func dailyRouteAt(host, key string, items []Extension) ([]Profile, error) {
 	var found string
 	for _, e := range items {
 		if key != "" && e.StableKey == key && e.InventoryReady && e.ExtensionID != "" {
@@ -312,5 +323,5 @@ func dailyRoute(key string, items []Extension) ([]Profile, error) {
 	if found == "" {
 		return nil, errors.New("selected Playwriter extension is offline or not ready")
 	}
-	return []Profile{{Name: "daily", Mode: "external", Key: key, WS: "ws://" + relay + "/cdp?extensionId=" + url.QueryEscape(found)}}, nil
+	return []Profile{{Name: "daily", Mode: "external", Key: key, WS: "ws://" + host + "/cdp?extensionId=" + url.QueryEscape(found)}}, nil
 }

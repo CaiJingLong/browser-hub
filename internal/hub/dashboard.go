@@ -8,18 +8,36 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 type Settings struct {
-	Port      int
-	Refresh   int
-	StartMode string
+	Port           int
+	Refresh        int
+	StartMode      string
+	RelayAutoStart bool
+	PlaywriterBin  string
 }
 
 var defaultSettings = Settings{Port: 19989, Refresh: 10, StartMode: "headless"}
+
+func validatePlaywriterBin(bin string) error {
+	bin = strings.TrimSpace(bin)
+	if bin == "" || bin == "managed" {
+		return nil
+	}
+	if len(bin) > 1024 || strings.ContainsAny(bin, "\r\n\x00") || !filepath.IsAbs(bin) {
+		return errors.New("Playwriter 路径必须是有效的绝对路径")
+	}
+	if !isExecutableFile(bin) {
+		return errors.New("指定的 Playwriter 可执行文件不存在或不可执行")
+	}
+	return nil
+}
 
 func (s Settings) validate() error {
 	if s.Port < 1024 || s.Port > 65535 {
@@ -39,7 +57,7 @@ func (s Settings) validate() error {
 	if s.StartMode != "headless" && s.StartMode != "headed" {
 		return errors.New("请选择有效的启动模式")
 	}
-	return nil
+	return validatePlaywriterBin(s.PlaywriterBin)
 }
 
 type dashboard struct {
@@ -116,6 +134,7 @@ func (m *Manager) openPanel() (string, error) {
 
 // Bind before committing. A failed bind or write leaves the old UI usable.
 func (m *Manager) updateSettings(current *dashboard, s Settings) (string, error) {
+	s.PlaywriterBin = strings.TrimSpace(s.PlaywriterBin)
 	if err := s.validate(); err != nil {
 		return "", err
 	}
@@ -130,9 +149,17 @@ func (m *Manager) updateSettings(current *dashboard, s Settings) (string, error)
 	if err != nil {
 		return "", err
 	}
+	if m.Playwriter != "" {
+		// 服务环境变量固定指定时保留原有 PlaywriterBin，不覆盖。
+		s.PlaywriterBin = prefs.PlaywriterBin
+	}
 	prefs.Settings = s
 	if current.host == "127.0.0.1:"+strconv.Itoa(s.Port) {
-		return "", m.savePreferences(prefs)
+		err = m.savePreferences(prefs)
+		if err == nil {
+			m.invalidateRelayPackages()
+		}
+		return "", err
 	}
 	ln, err := bindPanel(s.Port)
 	if err != nil {
@@ -142,6 +169,7 @@ func (m *Manager) updateSettings(current *dashboard, s Settings) (string, error)
 		_ = ln.Close()
 		return "", err
 	}
+	m.invalidateRelayPackages()
 	link := m.servePanel(ln).link()
 	current.mu.Lock()
 	current.expires = time.Time{}

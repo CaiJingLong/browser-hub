@@ -93,7 +93,7 @@ function candidates(s) {
   const entries = [...(s.Candidates || [])]
   const pinned = k => k === s.Pinned
   entries.sort((a,b) => Number(pinned(b.StableKey)) - Number(pinned(a.StableKey)))
-  $('hint').textContent = !s.Relay ? '请先运行 playwriter serve --host 127.0.0.1' :
+  $('hint').textContent = !s.Relay ? 'Playwriter 中继尚未启动，请先点击「启动中继」或运行 playwriter serve --host 127.0.0.1。' :
     !entries.length ? '未检测到就绪的扩展，请在日常浏览器安装并启用 Playwriter。' :
     entries.every(c => s.Labels[c.StableKey]) ? '请选择日常使用的浏览器。备注和置顶仅保存在本机。' :
     '分不清？在要共享的普通网页点一次 Playwriter 扩展，再回来查看「新增共享」标记。请勿共享本管理页。'
@@ -133,7 +133,18 @@ function render(s) {
   const rows = s.Profiles.map(managed)
   if (!rows.length) rows.push(row('window', '创建第一个实例', '未启动', '', '使用独立的持久化数据目录。', [button('启动 agent', () => request(s.StartMode === 'headed' ? 'show' : 'start', 'agent'), 'primary', 'play')]))
   $('profiles').replaceChildren(...rows)
-  $('relay').textContent = s.Relay ? 'Playwriter 中继在线' : 'Playwriter 中继离线'
+  const pkgs = s.RelayPackages || {}
+  const activeTag = pkgs.ActiveLabel ? ' · ' + pkgs.ActiveLabel + (pkgs.ActiveVersion ? ' v' + pkgs.ActiveVersion : '') : ''
+  $('relay').textContent = s.Relay
+    ? (s.RelayManaged ? 'Playwriter 中继在线 · Browser Hub 托管 (PID ' + s.RelayPID + ')' : 'Playwriter 中继在线 · 外部中继') + activeTag
+    : 'Playwriter 中继离线' + (pkgs.ActivePath ? activeTag : ' · 未检测到 playwriter')
+  const relayBtns = []
+  if (!s.Relay) {
+    relayBtns.push(button('启动中继', () => request('relay-start'), 'primary', 'play'))
+  } else if (s.RelayManaged) {
+    relayBtns.push(button('停止中继', () => confirmAction('停止 Playwriter 中继？', '停止后日常浏览器连接将断开，需要时可随时重新启动。', 'relay-stop', ''), 'danger', 'stop'))
+  }
+  $('relayActions').replaceChildren(...relayBtns)
   const actions = []
   if (s.Daily) actions.push(copy(s.Daily.WS))
   if (!s.Managed) {
@@ -141,11 +152,88 @@ function render(s) {
     else actions.push(button('配对浏览器', pairDialog))
   }
   const selected = s.Candidates?.find(item => item.StableKey === s.Key)
-  let detail = s.Key ? (s.Labels[s.Key] || selected?.Browser || '扩展') + ' · …' + s.Key.slice(-4) : '通过 Playwriter 扩展连接，在浏览器中选择共享的标签页。'
+  let detail = s.Key ? (s.Labels[s.Key] || selected?.Browser || '扩展') + ' · …' + s.Key.slice(-4) : '通过 Playwriter 扩展连接，支持零共享起手新建受控页或按需共享现有标签页。'
   if (selected) detail += ' · 已共享 ' + selected.ActiveTargets + ' 项'
   if (s.Managed) detail += ' · 由服务环境变量指定'
   $('daily').replaceChildren(row('link', 'daily', s.Daily ? '已连接' : s.Key ? '已配对 · 离线' : '未配对', s.Daily ? 'online' : 'wait', detail, actions))
   candidates(s)
+  if ($('options').open) syncRelaySettings(s)
+}
+function syncRelaySettings(s, keepCustom = false) {
+  const pkgs = s.RelayPackages || {}
+  const detected = pkgs.Detected || []
+  const managers = pkgs.Managers || []
+  const sel = $('playwriterSource')
+  const currentVal = keepCustom ? sel.value : (s.PlaywriterBin || '')
+  const options = []
+  const addOpt = (value, text) => {
+    const o = document.createElement('option')
+    o.value = value
+    o.textContent = text
+    options.push(o)
+  }
+  addOpt('', '自动选择（优先独立管理，其次系统已安装）')
+  addOpt('managed', 'Browser Hub 独立管理' + (pkgs.ManagedVersion ? ' (v' + pkgs.ManagedVersion + ')' : '（未安装）'))
+  for (const item of detected) {
+    if (item.Source === 'managed' || item.Source === 'env') continue
+    const ver = item.Version ? ' v' + item.Version : ''
+    addOpt(item.Path, item.Label + ver + ' · ' + item.Path)
+  }
+  addOpt('__custom__', '手动指定绝对路径…')
+  sel.replaceChildren(...options)
+
+  const envLocked = Boolean(pkgs.EnvOverride)
+  sel.disabled = envLocked
+  if (envLocked) {
+    sel.value = ''
+    $('playwriterCustom').hidden = true
+    $('playwriterHint').textContent = '当前由服务环境变量 BROWSER_HUB_PLAYWRITER 固定指定：' + pkgs.EnvOverride
+  } else {
+    const hasMatch = options.some(o => o.value === currentVal)
+    if (currentVal && !hasMatch) {
+      sel.value = '__custom__'
+      $('playwriterCustom').hidden = false
+      if (!keepCustom) $('playwriterCustom').value = currentVal
+    } else {
+      sel.value = currentVal
+      $('playwriterCustom').hidden = sel.value !== '__custom__'
+      if (sel.value !== '__custom__' && !keepCustom) $('playwriterCustom').value = ''
+    }
+    $('playwriterHint').textContent = pkgs.ActivePath
+      ? '当前生效：' + (pkgs.ActiveLabel || '已配置') + (pkgs.ActiveVersion ? ' v' + pkgs.ActiveVersion : '') + ' (' + pkgs.ActivePath + ')'
+      : '尚未检测到可用的 Playwriter，可安装独立包或先用 bun / npm / pnpm / yarn 全局安装。'
+  }
+
+  $('managedInfo').textContent = pkgs.ManagedPath
+    ? '独立包：已安装' + (pkgs.ManagedVersion ? ' v' + pkgs.ManagedVersion : '') + '（' + pkgs.ManagedDir + '）'
+    : '独立包：未安装（安装目录 ' + (pkgs.ManagedDir || '~/.browser-hub/relay') + '）'
+  $('removeRelay').hidden = !pkgs.ManagedPath
+
+  const mgrSel = $('relayManager')
+  const prevMgr = mgrSel.value
+  const mgrOpts = []
+  if (managers.length) {
+    for (const m of managers) {
+      const o = document.createElement('option')
+      o.value = m.Name
+      o.textContent = m.Name
+      mgrOpts.push(o)
+    }
+  } else {
+    const o = document.createElement('option')
+    o.value = ''
+    o.textContent = '未检测到包管理器'
+    mgrOpts.push(o)
+  }
+  mgrSel.replaceChildren(...mgrOpts)
+  if (prevMgr && managers.some(m => m.Name === prevMgr)) mgrSel.value = prevMgr
+  mgrSel.disabled = !managers.length
+  $('installRelay').disabled = !managers.length
+}
+$('playwriterSource').onchange = () => {
+  const custom = $('playwriterSource').value === '__custom__'
+  $('playwriterCustom').hidden = !custom
+  if (custom) $('playwriterCustom').focus()
 }
 function preview() {
   const port = Number($('port').value)
@@ -158,13 +246,41 @@ $('settings').onclick = () => {
   $('port').value = state.Port
   $('refreshRate').value = state.Refresh
   $('startMode').value = state.StartMode
+  $('relayAutoStart').checked = Boolean(state.RelayAutoStart)
+  $('relayVersion').value = ''
+  $('relayLatestInfo').hidden = true
+  syncRelaySettings(state)
   preview()
   $('options').showModal()
+}
+$('detectRelay').onclick = () => request('relay-detect')
+$('checkRelayLatest').onclick = () => {
+  $('relayLatestInfo').textContent = '正在查询 npm 上的最新版本…'
+  $('relayLatestInfo').hidden = false
+  request('relay-latest')
+}
+$('installRelay').onclick = () => {
+  $('settingsError').hidden = true
+  request('relay-install', '', {
+    Version: $('relayVersion').value.trim(),
+    Manager: $('relayManager').value,
+  })
+}
+$('removeRelay').onclick = () => {
+  confirmAction('移除独立管理的 Playwriter 包？', '将删除 Browser Hub 独立目录中的 playwriter 以释放空间；如当前由独立包运行中继会先停止。', 'relay-remove', '')
 }
 $('port').oninput = preview
 $('preferences').onsubmit = e => {
   e.preventDefault()
-  request('settings', '', {Port:Number($('port').value), Refresh:Number($('refreshRate').value), StartMode:$('startMode').value})
+  const src = $('playwriterSource').value
+  const PlaywriterBin = src === '__custom__' ? $('playwriterCustom').value.trim() : src
+  request('settings', '', {
+    Port: Number($('port').value),
+    Refresh: Number($('refreshRate').value),
+    StartMode: $('startMode').value,
+    RelayAutoStart: $('relayAutoStart').checked,
+    PlaywriterBin,
+  })
 }
 $('update').onclick = () => {
   $('updateStatus').textContent = '正在检查 GitHub…'
@@ -206,6 +322,13 @@ async function request(op = 'state', name = '', extra = {}) {
       showUpdate(s)
       return
     }
+    if (op === 'relay-latest') {
+      $('health').textContent = '服务在线'
+      const cur = s.Managed ? '独立包 v' + s.Managed : (s.Active ? '当前生效 v' + s.Active : '尚未安装独立包')
+      $('relayLatestInfo').textContent = 'npm 最新版：v' + s.Latest + '（' + cur + '）'
+      $('relayLatestInfo').hidden = false
+      return
+    }
     if (s.Redirect) {
       const url = new URL(s.Redirect)
       if (url.origin !== 'http://127.0.0.1:' + extra.Port) throw Error('管理地址异常')
@@ -217,14 +340,19 @@ async function request(op = 'state', name = '', extra = {}) {
     if (localStorage.getItem('hub') !== token) localStorage.setItem('hub', token)
     if (JSON.stringify(s) !== JSON.stringify(state)) render(s)
     state = s
+    if (op === 'relay-detect' || op === 'relay-install' || op === 'relay-remove') {
+      syncRelaySettings(s)
+      $('settingsError').hidden = true
+    }
     $('error').hidden = true
     $('health').className = 'badge online'
     $('health').textContent = '服务在线'
     $('time').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false})
-    if (write) notify('操作成功')
+    if (write) notify(op === 'relay-install' ? '独立包安装/更新完成' : op === 'relay-detect' ? '已刷新系统包检测结果' : '操作成功')
   } catch (e) {
-    if (op === 'settings' || op === 'update') {
-      const info = $(op === 'settings' ? 'settingsError' : 'updateStatus')
+    if (op === 'settings' || op === 'update' || op === 'relay-install' || op === 'relay-detect' || op === 'relay-remove' || op === 'relay-latest') {
+      const targetId = op === 'update' ? 'updateStatus' : (op === 'relay-latest' ? 'relayLatestInfo' : 'settingsError')
+      const info = $(targetId)
       info.textContent = e.message
       info.hidden = false
       $('health').textContent = '操作失败'
@@ -237,13 +365,14 @@ async function request(op = 'state', name = '', extra = {}) {
     $('health').textContent = write ? '操作失败' : '连接异常'
     if (!write) {
       state = null
-      for (const id of ['profiles','daily','count','relay','candidates','time']) $(id).replaceChildren()
+      for (const id of ['profiles','daily','count','relay','relayActions','candidates','time']) $(id).replaceChildren()
       $('hint').textContent = $('error').textContent
     }
   } finally {
     busy = false
     document.querySelectorAll('button').forEach(b => { b.disabled = false })
     for (const id of ['add','update','settings']) $(id).disabled = !state
+    if ($('installRelay')) $('installRelay').disabled = !(state?.RelayPackages?.Managers?.length)
     clearTimeout(poll)
     if (state?.Refresh && $('error').hidden) poll = setTimeout(tick, state.Refresh * 1000)
     if (queued) {

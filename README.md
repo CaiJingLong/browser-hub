@@ -102,7 +102,7 @@ See [installation and removal](INSTALL.md) for per-platform commands. Login star
 | `BROWSER_HUB_BROWSER` | Supervisor | Prefer Edge on macOS and Windows, Google Chrome on Linux. Set an absolute path to override. |
 | `BROWSER_HUB_DAILY_KEY` | Supervisor | Optional override for the saved pairing. Unpaired by default. |
 | `BROWSER_HUB_MCP` | Optional launcher for `bh mcp NAME` | Absolute adapter path, otherwise `bh-mcp` on PATH |
-| `BROWSER_HUB_PLAYWRITER` | MCP adapter | `playwriter` on PATH |
+| `BROWSER_HUB_PLAYWRITER` | Supervisor relay launcher and MCP adapter | Optional absolute `playwriter` path override; by default Browser Hub uses `~/.browser-hub/relay` or detected system installs (`bun`/`npm`/`pnpm`/`yarn`/`PATH`) |
 
 On macOS, pass the browser executable and daily key as environment variables when installing or reinstalling. On Linux, set them in `~/.config/browser-hub/service.env` (one `NAME=value` per line) and run `systemctl --user restart browser-hub`. On Windows set persistent user environment variables and sign out and back in before testing the scheduled task. Keep the default data root for the supplied installers.
 
@@ -126,10 +126,14 @@ Existing `bh mcp NAME` configurations can use the separately installed adapter t
 
 ## Pair a daily browser
 
-1. Install the Playwriter CLI and review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required. Start the local relay with `playwriter serve --host 127.0.0.1` if it is not running.
-2. Run `bh extensions` or open the pairing dialog in `bh ui` to identify the intended `StableKey`. When multiple browser instances are connected, temporarily share a harmless ordinary page with the extension and compare the newly shared count, local label, and key suffix (you can unshare that tab right after pairing). Avoid guessing by position.
-3. Select the intended extension in `bh ui` or run `bh pair STABLE_KEY`. The selection is stored in the service data directory as `daily.key`. An explicit `BROWSER_HUB_DAILY_KEY` overrides the saved selection and disables pairing changes until removed.
-4. Run `bh cdp daily` for the extension-backed URL or set the standalone adapter arguments to `["daily"]`. The extension supports a subset of native CDP. The browser may display its debugging indicator.
+1. Review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required.
+2. Provide the local Playwriter relay in whichever way fits you best:
+   - **Managed inside Browser Hub**: install or update an isolated `playwriter` package under `~/.browser-hub/relay/` via `bh relay install [VERSION]` or the dashboard **Settings → Playwriter relay** section (remove anytime with `bh relay remove` to save space).
+   - **Reuse an existing system install**: the built-in upstream package detector scans `bun`, `npm`, `pnpm`, `yarn` and `PATH` (`bh relay detect` or **Settings** in `bh ui`). Pick `auto` (prefers managed, then system), select any detected install, or set a custom absolute path via `bh relay use <auto|managed|PATH>`.
+   - Start or stop a managed relay directly from the dashboard (**启动中继 / 停止中继**) or `bh relay start|stop|status`, and optionally enable `RelayAutoStart` in **Settings** (`browsers.json`) so `bh serve` starts the relay at login without a second OS startup service. If an external relay is already listening on `127.0.0.1:19988`, Browser Hub reuses it and never terminates external processes.
+3. Run `bh extensions` or open the pairing dialog in `bh ui` to identify the intended `StableKey`. When multiple browser instances are connected, temporarily share a harmless ordinary page with the extension and compare the newly shared count, local label, and key suffix (you can unshare that tab right after pairing). Avoid guessing by position.
+4. Select the intended extension in `bh ui` or run `bh pair STABLE_KEY`. The selection is stored in the service data directory as `daily.key`. An explicit `BROWSER_HUB_DAILY_KEY` overrides the saved selection and disables pairing changes until removed.
+5. Run `bh cdp daily` for the extension-backed URL or set the standalone adapter arguments to `["daily"]`. The extension supports a subset of native CDP. The browser may display its debugging indicator.
 
 Once paired and online, `daily` supports two workflows:
 

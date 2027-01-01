@@ -35,6 +35,10 @@ Manage the user's local Browser Hub installation in their language. Run the requ
 | Open a window for a manual step | `bh show NAME` |
 | Return to headless mode | `bh hide NAME` |
 | Stop while retaining data | `bh stop NAME` |
+| Check, start or stop the local Playwriter relay | `bh relay [status\|start\|stop]` |
+| Detect local Playwriter installs (`managed`/`bun`/`npm`/`pnpm`/`yarn`) | `bh relay detect` |
+| Install or update managed Playwriter in `~/.browser-hub/relay` | `bh relay install [VERSION]` |
+| Select Playwriter source (`auto`, `managed` or absolute path) | `bh relay use TARGET` |
 | Open the authorized local dashboard | `bh ui` |
 | Check for a newer build | `bh update --check` |
 

@@ -28,7 +28,7 @@ case "${1:-}" in
    plutil -insert KeepAlive -bool YES "$tmp"
    plutil -insert ExitTimeOut -integer 45 "$tmp"
    plutil -insert EnvironmentVariables -dictionary "$tmp"
-   for key in BROWSER_HUB_DAILY_KEY BROWSER_HUB_BROWSER; do
+   for key in BROWSER_HUB_DAILY_KEY BROWSER_HUB_BROWSER BROWSER_HUB_PLAYWRITER; do
      if [[ -n "${!key:-}" ]]; then plutil -insert "EnvironmentVariables.$key" -string "${!key}" "$tmp"; fi
    done
    plutil -lint "$tmp"

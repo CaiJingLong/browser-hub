@@ -9,6 +9,7 @@ For a read-only check use `node "<skill-dir>/scripts/manage.mjs" doctor`. For a 
 ```sh
 node "<skill-dir>/scripts/manage.mjs" settings refresh=30
 node "<skill-dir>/scripts/manage.mjs" settings port=19990 mode=headless
+node "<skill-dir>/scripts/manage.mjs" settings relay_auto_start=true playwriter=auto
 node "<skill-dir>/scripts/manage.mjs" label STABLE_KEY "Work Edge" --pin
 ```
 
@@ -16,7 +17,7 @@ Refresh accepts 0 (manual), 5, 10, 30 or 60 seconds. Mode is `headed` or `headle
 
 ## Daily browser
 
-Use only for an explicit request. Leave an unpaired browser unpaired during ordinary setup. The [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) requires review and consent in the intended profile. Use the [Playwriter CLI](https://github.com/remorses/playwriter) and its local relay on 127.0.0.1:19988. If needed start `playwriter serve --host 127.0.0.1` once.
+Use only for an explicit request. Leave an unpaired browser unpaired during ordinary setup. The [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) requires review and consent in the intended profile. Browser Hub can host the local [Playwriter](https://github.com/remorses/playwriter) relay on `127.0.0.1:19988` using either an isolated managed install under `<BROWSER_HUB_HOME>/relay` (`bh relay install [VERSION]`) or an existing system install detected from `bun`, `npm`, `pnpm`, `yarn` or `PATH` (`bh relay detect`, `bh relay use auto|managed|PATH`). Start or stop a managed relay via `bh relay start|stop` or the dashboard, and optionally enable `RelayAutoStart` in `browsers.json` (`relay_auto_start=true`) so `bh serve` launches it on startup. Existing external relays on `19988` are reused and never terminated.
 
 Run `bh extensions` to identify ready extensions. When ambiguous, compare the inventory before and after the user shares a harmless intended page using the extension. A new shared target is a hint. Confirm the intended instance before `bh pair STABLE_KEY`. Labels and pinning do not grant access. If `BROWSER_HUB_DAILY_KEY` is set on the supervisor, it takes precedence. Verify `bh status daily` and `bh cdp daily`. A connected extension with zero shared targets keeps existing unshared tabs isolated and unreadable, while still allowing a connected `daily` client to use zero-shared start by opening a new controlled tab via `context.newPage()` (reusing that profile's signed-in session) and closing only the tab it created. Share an existing tab with the extension only when the client needs to inspect or act on that specific already-open page. The relay implements a subset of CDP. Browser debugging indicators may appear.
 

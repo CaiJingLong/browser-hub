@@ -30,11 +30,16 @@ func readJSON(ctx context.Context, address string, out any) error {
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
 
-type request struct{ Op, Name string }
+type request struct {
+	Op, Name string
+	Extra    string `json:",omitempty"`
+}
 type response struct {
 	Profiles []Profile
 	Error    string
-	UI       string `json:",omitempty"`
+	UI       string         `json:",omitempty"`
+	Relay    *RelayStatus   `json:",omitempty"`
+	Packages *RelayPackages `json:",omitempty"`
 }
 
 func (m *Manager) Serve(ctx context.Context) error {
@@ -58,6 +63,15 @@ func (m *Manager) Serve(ctx context.Context) error {
 			fmt.Fprintln(os.Stderr, "dashboard unavailable:", err)
 		}
 	}
+	if autoStart, _ := m.relaySettings(); autoStart {
+		go func() {
+			startCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+			defer cancel()
+			if _, err := m.StartRelay(startCtx); err != nil && ctx.Err() == nil {
+				fmt.Fprintln(os.Stderr, "playwriter relay unavailable:", err)
+			}
+		}()
+	}
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	for {
@@ -70,12 +84,16 @@ func (m *Manager) Serve(ctx context.Context) error {
 		}
 		go func() {
 			defer conn.Close()
-			_ = conn.SetDeadline(time.Now().Add(55 * time.Second))
+			_ = conn.SetDeadline(time.Now().Add(4 * time.Minute))
 			var q request
 			if json.NewDecoder(io.LimitReader(conn, 4096)).Decode(&q) != nil {
 				return
 			}
-			child, cancel := context.WithTimeout(ctx, 40*time.Second)
+			timeout := 40 * time.Second
+			if q.Op == "relay-install" {
+				timeout = 3*time.Minute + 15*time.Second
+			}
+			child, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			if q.Op == "shutdown" {
 				_ = json.NewEncoder(conn).Encode(response{Profiles: []Profile{}})
@@ -84,9 +102,46 @@ func (m *Manager) Serve(ctx context.Context) error {
 			}
 			var reply response
 			var callErr error
-			if q.Op == "ui" {
+			switch q.Op {
+			case "ui":
 				reply.UI, callErr = m.openPanel()
-			} else {
+			case "relay-status":
+				st := m.RelayStatus(child)
+				reply.Relay = &st
+			case "relay-start":
+				var st RelayStatus
+				st, callErr = m.StartRelay(child)
+				if callErr == nil {
+					reply.Relay = &st
+				}
+			case "relay-stop":
+				var st RelayStatus
+				st, callErr = m.StopRelay(child)
+				if callErr == nil {
+					reply.Relay = &st
+				}
+			case "relay-detect":
+				pkgs := m.RelayPackages(child, true)
+				reply.Packages = &pkgs
+			case "relay-install":
+				var pkgs RelayPackages
+				pkgs, callErr = m.InstallRelayPackage(child, q.Name, q.Extra)
+				if callErr == nil {
+					reply.Packages = &pkgs
+				}
+			case "relay-remove":
+				var pkgs RelayPackages
+				pkgs, callErr = m.RemoveRelayPackage(child)
+				if callErr == nil {
+					reply.Packages = &pkgs
+				}
+			case "relay-use":
+				var pkgs RelayPackages
+				pkgs, callErr = m.SetRelaySource(child, q.Name)
+				if callErr == nil {
+					reply.Packages = &pkgs
+				}
+			default:
 				reply.Profiles, callErr = m.Do(child, q.Op, q.Name)
 			}
 			if callErr != nil {
@@ -98,7 +153,7 @@ func (m *Manager) Serve(ctx context.Context) error {
 }
 
 func Call(ctx context.Context, home, op, name string) ([]Profile, error) {
-	reply, err := exchange(ctx, home, op, name)
+	reply, err := exchange(ctx, home, op, name, "")
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +164,7 @@ func Call(ctx context.Context, home, op, name string) ([]Profile, error) {
 }
 
 func PanelURL(ctx context.Context, home string) (string, error) {
-	reply, err := exchange(ctx, home, "ui", "")
+	reply, err := exchange(ctx, home, "ui", "", "")
 	if err != nil {
 		return "", err
 	}
@@ -119,7 +174,41 @@ func PanelURL(ctx context.Context, home string) (string, error) {
 	return reply.UI, nil
 }
 
-func exchange(ctx context.Context, home, op, name string) (*response, error) {
+// RelayCall 通过本地 IPC 查询或控制 Playwriter 中继（action 为 status / start / stop）。
+func RelayCall(ctx context.Context, home, action string) (RelayStatus, error) {
+	switch action {
+	case "status", "start", "stop":
+	default:
+		return RelayStatus{}, errors.New("invalid relay action; use status, start or stop")
+	}
+	reply, err := exchange(ctx, home, "relay-"+action, "", "")
+	if err != nil {
+		return RelayStatus{}, err
+	}
+	if reply.Relay == nil {
+		return RelayStatus{}, errors.New("daemon does not support Playwriter relay control")
+	}
+	return *reply.Relay, nil
+}
+
+// RelayPackagesCall 通过本地 IPC 执行上游包检测、独立包安装/移除或切换来源。
+func RelayPackagesCall(ctx context.Context, home, action, arg, extra string) (RelayPackages, error) {
+	switch action {
+	case "detect", "install", "remove", "use":
+	default:
+		return RelayPackages{}, errors.New("invalid relay package action")
+	}
+	reply, err := exchange(ctx, home, "relay-"+action, arg, extra)
+	if err != nil {
+		return RelayPackages{}, err
+	}
+	if reply.Packages == nil {
+		return RelayPackages{}, errors.New("daemon does not support Playwriter package management")
+	}
+	return *reply.Packages, nil
+}
+
+func exchange(ctx context.Context, home, op, name, extra string) (*response, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	conn, err := dial(dialCtx, home)
@@ -127,8 +216,12 @@ func exchange(ctx context.Context, home, op, name string) (*response, error) {
 		return nil, fmt.Errorf("start bh serve first: %w", err)
 	}
 	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(55 * time.Second))
-	if err := json.NewEncoder(conn).Encode(request{op, name}); err != nil {
+	deadline := 55 * time.Second
+	if op == "relay-install" {
+		deadline = 4 * time.Minute
+	}
+	_ = conn.SetDeadline(time.Now().Add(deadline))
+	if err := json.NewEncoder(conn).Encode(request{Op: op, Name: name, Extra: extra}); err != nil {
 		return nil, err
 	}
 	var reply response

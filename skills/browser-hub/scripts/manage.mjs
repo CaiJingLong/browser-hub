@@ -49,18 +49,28 @@ function doctor(version) {
   report.running = profiles.map(p => ({ name:p.Name, mode:p.Mode, pid:p.PID }))
   const path = join(home, 'browsers.json')
   const prefs = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
-  report.settings = { port:prefs.Port ?? 19989, refresh:prefs.Refresh ?? 10, mode:prefs.StartMode ?? 'headless' }
+  report.settings = {
+    port: prefs.Port ?? 19989,
+    refresh: prefs.Refresh ?? 10,
+    mode: prefs.StartMode ?? 'headless',
+    relayAutoStart: Boolean(prefs.RelayAutoStart),
+    playwriterSource: prefs.PlaywriterBin || 'auto',
+  }
   return report
 }
 function settings(args) {
   const patch = {}
-  check(args.length, 'Specify port=N, refresh=N or mode=headless|headed')
+  check(args.length, 'Specify port=N, refresh=N, mode=headless|headed, relay_auto_start=true|false or playwriter=auto|managed|PATH')
   for (const arg of args) {
-    const [key,value,...rest] = arg.split('=')
-    check(value && !rest.length, 'Use key=value')
+    const eq = arg.indexOf('=')
+    check(eq > 0 && eq < arg.length - 1, 'Use key=value')
+    const key = arg.slice(0, eq)
+    const value = arg.slice(eq + 1)
     if (key === 'mode' && ['headed','headless'].includes(value)) patch.StartMode = value
     else if (key === 'refresh' && /^(0|5|10|30|60)$/.test(value)) patch.Refresh = Number(value)
     else if (key === 'port' && /^\d{4,5}$/.test(value) && +value >= 1024 && +value <= 65535 && ![8770,19988].includes(+value)) patch.Port = Number(value)
+    else if (key === 'relay_auto_start' && ['true','false'].includes(value)) patch.RelayAutoStart = value === 'true'
+    else if (key === 'playwriter') patch.PlaywriterBin = value === 'auto' ? '' : value
     else throw new Error('Invalid setting or reserved port')
   }
   return patch
@@ -92,15 +102,28 @@ async function change() {
     check((saved.Labels[Name] || '') === Label && (saved.Pinned === Name) === Pin, 'Label verification failed')
     return { label: Label, pinned: Pin, pairingChanged:false }
   }
-  const target = { Port:state.Port, Refresh:state.Refresh, StartMode:state.StartMode, ...patch }
+  const target = {
+    Port: state.Port,
+    Refresh: state.Refresh,
+    StartMode: state.StartMode,
+    RelayAutoStart: Boolean(state.RelayAutoStart),
+    PlaywriterBin: state.PlaywriterBin || '',
+    ...patch,
+  }
   const changed = await api('settings', target)
   if (changed.Redirect) {
     panel = localURL(changed.Redirect, 'http:')
     check(+panel.port === target.Port, 'Unexpected dashboard destination')
   }
   const saved = await api('state')
-  check(Object.keys(target).every(k => saved[k] === target[k]), 'Settings verification failed')
-  return { port:saved.Port, refresh:saved.Refresh, mode:saved.StartMode }
+  check(Object.keys(target).every(k => (saved[k] ?? '') === (target[k] ?? '')), 'Settings verification failed')
+  return {
+    port: saved.Port,
+    refresh: saved.Refresh,
+    mode: saved.StartMode,
+    relayAutoStart: Boolean(saved.RelayAutoStart),
+    playwriterSource: saved.PlaywriterBin || 'auto',
+  }
 }
 
 async function main() {

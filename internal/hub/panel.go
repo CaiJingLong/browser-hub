@@ -25,6 +25,10 @@ type panelState struct {
 	Daily          *Profile
 	Key            string
 	Managed, Relay bool
+	RelayManaged   bool
+	RelayPID       int `json:",omitempty"`
+	RelayAvailable bool
+	RelayPackages  RelayPackages
 }
 
 func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
@@ -63,13 +67,19 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	if err != nil {
 		return s, err
 	}
-	items, err := Extensions(ctx)
-	s.Relay = err == nil
-	if p, e := dailyRoute(s.Key, items); e == nil {
+	items, err := m.extensions(ctx)
+	pkgs := m.RelayPackages(ctx, false)
+	relaySt := m.RelayStatus(ctx)
+	s.Relay = err == nil || relaySt.Online
+	s.RelayManaged = relaySt.Managed
+	s.RelayPID = relaySt.PID
+	s.RelayAvailable = pkgs.ActivePath != ""
+	s.RelayPackages = pkgs
+	if p, e := dailyRouteAt(m.relayHost(), s.Key, items); e == nil {
 		s.Daily = &p[0]
 	}
 	for _, item := range items {
-		if _, e := dailyRoute(item.StableKey, items); e == nil && item.InventoryReady && item.ExtensionID != "" {
+		if _, e := dailyRouteAt(m.relayHost(), item.StableKey, items); e == nil && item.InventoryReady && item.ExtensionID != "" {
 			item.ExtensionID = ""
 			s.Candidates = append(s.Candidates, item)
 		}
@@ -119,16 +129,22 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 		var q struct {
 			request
 			Settings
-			Label string
-			Pin   bool
+			Label   string
+			Pin     bool
+			Version string
+			Manager string
 		}
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&q) != nil || dec.Decode(new(any)) != io.EOF {
 			http.Error(w, "invalid request", 400)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
+		timeout := 45 * time.Second
+		if q.Op == "relay-install" {
+			timeout = 3*time.Minute + 15*time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		switch q.Op {
 		case "state":
@@ -140,6 +156,20 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 			}
 			h.Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(result)
+			return
+		case "relay-latest":
+			latest, err := LatestPlaywriterVersion(ctx)
+			if err != nil {
+				http.Error(w, "无法查询 npm 上的最新版本，请检查网络连接。", 502)
+				return
+			}
+			pkgs := m.RelayPackages(ctx, false)
+			h.Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"Latest":  latest,
+				"Managed": pkgs.ManagedVersion,
+				"Active":  pkgs.ActiveVersion,
+			})
 			return
 		case "settings":
 			link, err := m.updateSettings(panel, q.Settings)
@@ -154,6 +184,29 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 			}
 		case "label":
 			if err := m.labelBrowser(q.Name, q.Label, q.Pin); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "relay-start":
+			if _, err := m.StartRelay(ctx); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "relay-stop":
+			if _, err := m.StopRelay(ctx); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "relay-detect":
+			m.RelayPackages(ctx, true)
+		case "relay-install":
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(4 * time.Minute))
+			if _, err := m.InstallRelayPackage(ctx, q.Version, q.Manager); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "relay-remove":
+			if _, err := m.RemoveRelayPackage(ctx); err != nil {
 				http.Error(w, err.Error(), 409)
 				return
 			}

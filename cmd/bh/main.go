@@ -22,6 +22,11 @@ bh update [--check]            check GitHub for a new version without installing
 bh ui [--print]                open the local dashboard or print its private link
 bh pair STABLE_KEY             pair a ready Playwriter extension
 bh unpair                      forget the saved daily route
+bh relay [status|start|stop]   check, start or stop the local Playwriter relay
+bh relay detect                detect local Playwriter installs (managed/bun/npm/pnpm/yarn)
+bh relay install [VERSION]     install or update managed Playwriter under BROWSER_HUB_HOME/relay
+bh relay remove                remove the managed Playwriter directory
+bh relay use auto|managed|PATH select which Playwriter binary Browser Hub uses
 bh shutdown                    request a graceful daemon exit
 bh list                        list running managed browsers
 bh extensions                  list Playwriter browser keys on this computer
@@ -117,8 +122,69 @@ func run(ctx context.Context, args []string) error {
 			return json.NewEncoder(os.Stdout).Encode(items)
 		}
 		if op == "serve" {
-			m := hub.Manager{Home: home, Browser: os.Getenv("BROWSER_HUB_BROWSER"), DailyKey: os.Getenv("BROWSER_HUB_DAILY_KEY"), Dashboard: true}
+			m := hub.Manager{
+				Home:       home,
+				Browser:    os.Getenv("BROWSER_HUB_BROWSER"),
+				DailyKey:   os.Getenv("BROWSER_HUB_DAILY_KEY"),
+				Playwriter: os.Getenv("BROWSER_HUB_PLAYWRITER"),
+				Dashboard:  true,
+			}
 			return m.Serve(ctx)
+		}
+	case "relay":
+		sub := "status"
+		if len(args) >= 2 {
+			sub = args[1]
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		switch sub {
+		case "status", "start", "stop":
+			if len(args) > 2 {
+				return errors.New(usage)
+			}
+			st, err := hub.RelayCall(ctx, home, sub)
+			if err != nil {
+				return err
+			}
+			return enc.Encode(st)
+		case "detect", "remove":
+			if len(args) > 2 {
+				return errors.New(usage)
+			}
+			pkgs, err := hub.RelayPackagesCall(ctx, home, sub, "", "")
+			if err != nil {
+				return err
+			}
+			return enc.Encode(pkgs)
+		case "install":
+			ver, mgr := "", ""
+			for i := 2; i < len(args); i++ {
+				if args[i] == "--manager" && i+1 < len(args) {
+					mgr = args[i+1]
+					i++
+				} else if ver == "" {
+					ver = args[i]
+				} else {
+					return errors.New(usage)
+				}
+			}
+			pkgs, err := hub.RelayPackagesCall(ctx, home, "install", ver, mgr)
+			if err != nil {
+				return err
+			}
+			return enc.Encode(pkgs)
+		case "use":
+			if len(args) != 3 {
+				return errors.New(usage)
+			}
+			pkgs, err := hub.RelayPackagesCall(ctx, home, "use", args[2], "")
+			if err != nil {
+				return err
+			}
+			return enc.Encode(pkgs)
+		default:
+			return errors.New(usage)
 		}
 	case "start", "show", "hide", "stop", "status", "cdp", "mcp", "pair":
 		if len(args) != 2 {

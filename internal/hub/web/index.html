@@ -23,7 +23,7 @@
     <div id="profiles"></div>
   </section>
   <section>
-    <div class="bar heading"><h2>日常浏览器</h2><span class="spacer"></span><span id="relay"></span></div>
+    <div class="bar heading"><h2>日常浏览器</h2><span class="spacer"></span><span id="relay"></span><span id="relayActions" class="bar"></span></div>
     <div id="daily"></div>
   </section>
   <footer class="bar"><span id="address"></span><span id="time"></span><span class="spacer"></span>
@@ -45,7 +45,7 @@ bh start agent  启动独立实例
 bh cdp agent    获取 CDP 地址
 bh-mcp agent    启动另装的 MCP 适配器</pre>
   <h3>3. 连接日常浏览器</h3>
-  <p>仅在需要时安装 Playwriter 扩展和命令行工具，运行 <code>playwriter serve --host 127.0.0.1</code>。无需 MCP。打开配对窗口后，在要共享的普通网页上点扩展图标，查看哪一行新增共享。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
+  <p>在日常浏览器中安装 Playwriter 扩展后，可直接在「设置」里选择复用系统已安装的 Playwriter（自动检测 bun / npm / pnpm / yarn）或在 <code>~/.browser-hub/relay</code> 独立安装管理，也可在本页面直接点击「启动中继」并开启随服务自启。配对并在线后支持零共享起手新建受控标签页，或按需点击扩展图标共享已有网页。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
   <div class="actions"><button class="cancel primary">知道了</button></div>
 </dialog>
 <dialog id="updates">
@@ -71,6 +71,32 @@ bh-mcp agent    启动另装的 MCP 适配器</pre>
       <label for="startMode">新建实例的默认模式</label>
       <select id="startMode"><option value="headless">无头模式</option><option value="headed">有头模式</option></select>
       <small>仅影响管理页面中新建的实例。</small>
+    </fieldset>
+    <fieldset>
+      <legend>日常浏览器（Playwriter 中继）</legend>
+      <label class="bar check"><input type="checkbox" id="relayAutoStart">随 Browser Hub 启动时自动开启中继</label>
+      <small>开启后，<code>bh serve</code> 启动时若 19988 端口空闲将自动拉起中继；如已有外部中继运行则直接复用。</small>
+      <label for="playwriterSource">Playwriter 包来源</label>
+      <select id="playwriterSource"></select>
+      <input id="playwriterCustom" placeholder="输入 playwriter 可执行文件绝对路径" autocomplete="off" hidden>
+      <small id="playwriterHint"></small>
+      <div class="pkg-box">
+        <div class="bar pkg-head">
+          <small id="managedInfo"></small>
+          <span class="spacer"></span>
+          <button type="button" id="detectRelay" class="plain">重新检测</button>
+          <button type="button" id="checkRelayLatest" class="plain">检查新版</button>
+        </div>
+        <div class="bar pkg-controls">
+          <input id="relayVersion" placeholder="版本号（留空装最新版，如 0.17.0）" autocomplete="off">
+          <select id="relayManager" aria-label="包管理器"></select>
+        </div>
+        <div class="bar pkg-actions">
+          <button type="button" id="installRelay">安装 / 更新独立包</button>
+          <button type="button" id="removeRelay" class="danger" hidden>移除独立包</button>
+        </div>
+        <small id="relayLatestInfo" hidden></small>
+      </div>
     </fieldset>
     <div id="settingsError" role="alert" hidden></div>
     <div class="actions"><button type="button" class="cancel">取消</button><button id="save" class="primary">保存</button></div>

@@ -75,6 +75,10 @@ bh cdp agent
 | `bh hide agent` | 使用原目录重启为无头浏览器 |
 | `bh stop agent` | 停止浏览器，保留数据 |
 | `bh extensions` | 列出本机 Playwriter 中继已连接的浏览器标识 |
+| `bh relay [status\|start\|stop]` | 查看、启动或停止由 Browser Hub 托管的本机 Playwriter 中继 |
+| `bh relay detect` | 检测本机可用 Playwriter 包（独立目录 / bun / npm / pnpm / yarn / PATH） |
+| `bh relay install [版本]` | 在 `~/.browser-hub/relay` 独立安装或更新指定版本的 `playwriter` |
+| `bh relay use auto\|managed\|路径` | 在自动、独立管理包与系统/自定义路径之间切换来源 |
 | `bh-mcp agent` | 调用单独安装的 stdio MCP 适配器 |
 
 每套配置位于用户主目录的 `.browser-hub/profiles/<名称>`。已持久化的网页数据会保留，未提交的表单、页面内存与旧连接可能丢失。切换前先保存工作并结束 Agent 当前操作。锁屏期间可运行无头实例，手动操作窗口仍需解锁。
@@ -87,7 +91,7 @@ bh cdp agent
 | `BROWSER_HUB_BROWSER` | 服务启动浏览器时使用的可执行文件绝对路径。默认 macOS 和 Windows 优先 Edge，Linux 优先 Google Chrome。 |
 | `BROWSER_HUB_DAILY_KEY` | 服务侧覆盖日常浏览器配对，未设置时使用本机保存的选择。 |
 | `BROWSER_HUB_MCP` | 兼容入口 `bh mcp NAME` 指定外部适配器的绝对路径。 |
-| `BROWSER_HUB_PLAYWRITER` | 在 MCP 客户端配置中指定 Playwriter 可执行文件，默认从 PATH 查找。 |
+| `BROWSER_HUB_PLAYWRITER` | 可选：固定指定 `playwriter` 可执行文件绝对路径（同时作用于 `bh serve` 中继托管与 MCP 适配器）；未设置时按 `browsers.json` 选择独立管理包或系统已安装包。 |
 
 ## 接入其他 Agent
 
@@ -97,7 +101,13 @@ MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏�
 
 ## 接入日常浏览器（daily）
 
-在日常 Edge / Chrome 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需安装 Playwriter CLI 并用 `playwriter serve --host 127.0.0.1` 启动本机中继。日常连接可独立使用，不要求安装 MCP。
+在日常 Edge / Chrome 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)。日常连接可独立使用，不要求安装 MCP。
+
+Playwriter 中继支持由 Browser Hub 直接管理，也支持复用系统已有安装，按需任选其一：
+
+- **Browser Hub 独立管理（版本独立可控）**：在 `bh ui` 的「设置 → 日常浏览器（Playwriter 中继）」中一键安装/更新，或执行 `bh relay install [版本号]`，包将独立存放在 `~/.browser-hub/relay/`（与 `browsers.json`、`profiles/` 同级），不污染全局环境；不再需要时可随时用「移除独立包」或 `bh relay remove` 释放空间。
+- **复用系统包管理器已安装的包（省空间）**：内置上游包检测服务会自动扫描 `bun`、`npm`、`pnpm`、`yarn` 与 `PATH` 中的 `playwriter` 并读取版本号（执行 `bh relay detect` 或在设置页点击「重新检测」）。可在设置页下拉选择任意已检测来源、选「自动选择」（优先独立包，其次系统包），或手动指定绝对路径（`bh relay use <auto|managed|路径>`）。
+- **UI 控启与随服务自启**：在 `bh ui` 的「日常浏览器」卡片右上角可直接点击「启动中继 / 停止中继」（或运行 `bh relay start|stop|status`），并在「设置」中勾选「随 Browser Hub 启动时自动开启中继」（写入 `browsers.json`），无需额外配置第二个系统自启项。若 `127.0.0.1:19988` 已有外部中继运行，Browser Hub 会直接复用且不会停止外部进程。
 
 在 `bh ui` 中点击「配对浏览器」或运行 `bh extensions` 确认目标扩展标识。若同时连接了多个浏览器实例难以区分，可先打开配对窗口再在任意普通网页点击扩展图标，根据新增共享数、备注和尾号核对目标（完成配对后可取消该页共享，保持零共享状态）。确认后在界面配对或执行 `bh pair <StableKey>`，再用 `bh status daily` 或 `bh cdp daily` 验证。选择结果保存在服务数据目录下的 `daily.key`，无需重启。配对完成且扩展在线后，支持两种使用方式：
 
