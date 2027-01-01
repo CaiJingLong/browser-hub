@@ -6,6 +6,7 @@ header{background:white;border-bottom:1px solid var(--line)}
 .bar,.actions,.row,button,.badge{display:flex;align-items:center;gap:10px}
 header .bar{height:68px}
 strong{font-size:18px;letter-spacing:-.4px}
+.ver{font-size:12px;color:var(--muted);background:#f0f2f6;border-radius:999px;padding:2px 8px;font-weight:500}
 .spacer{flex:1}
 .title{margin:44px 0 22px}
 h1{font-size:26px;letter-spacing:-.6px}
@@ -37,6 +38,7 @@ button svg,.icon svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8
 .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;color:var(--brand);background:#eeedff}
 .icon svg{width:23px;height:23px}
 #daily .icon{background:#e5f4ff;color:#1267af}
+#daily .relay-row .icon{background:#eef0ff;color:var(--brand)}
 .actions{justify-content:flex-end;gap:8px;flex-wrap:wrap}
 footer{margin:26px 2px 40px;font-size:12px}
 dialog{padding:26px;width:min(440px,92vw);color:inherit;max-height:90vh;overflow:auto}

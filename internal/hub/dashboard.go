@@ -68,6 +68,17 @@ type dashboard struct {
 	expires time.Time
 }
 
+// currentToken 返回当前有效的会话 token；若尚未生成或已过期则自动签发新 token，确保本机直接打开管理页可用。
+func (p *dashboard) currentToken() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.token == "" || !time.Now().Before(p.expires) {
+		p.token = rand.Text()
+		p.expires = time.Now().Add(8 * time.Hour)
+	}
+	return p.token
+}
+
 func (p *dashboard) link() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -79,7 +90,7 @@ func (p *dashboard) link() string {
 func (p *dashboard) authorized(header string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return time.Now().Before(p.expires) && subtle.ConstantTimeCompare([]byte(header), []byte("Bearer "+p.token)) == 1
+	return p.token != "" && time.Now().Before(p.expires) && subtle.ConstantTimeCompare([]byte(header), []byte("Bearer "+p.token)) == 1
 }
 
 func (m *Manager) servePanel(ln net.Listener) *dashboard {

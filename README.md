@@ -84,7 +84,7 @@ Run `bh ui` after the service starts. The dashboard currently uses Chinese label
 
 ![Browser Hub dashboard showing a managed profile and an unpaired daily browser](docs/dashboard.png)
 
-The supervisor listens at [127.0.0.1:19989](http://127.0.0.1:19989/) by default. Use `bh ui` once to authorize the browser, then bookmark the address without its fragment. Keep the full link from `bh ui --print` private. Each invocation rotates authorization, which expires after eight hours or when the supervisor stops.
+The supervisor listens at [127.0.0.1:19989](http://127.0.0.1:19989/) by default. You can open or bookmark that loopback URL directly in your local browser (or launch it with `bh ui`); same-origin local page loads receive and renew the session token automatically, so refreshing after a restart works without returning to the terminal. Keep the full link from `bh ui --print` private.
 
 Settings persist in `~/.browser-hub/browsers.json`. Change the port, refresh interval or default mode for new dashboard profiles. A successful port change redirects the current page. On a conflict the old listener stays available and the service attempts to identify the occupying process without stopping it. You can label and pin extension instances. A count increase after opening the pairing dialog highlights newly shared targets.
 

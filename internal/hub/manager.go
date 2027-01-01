@@ -278,6 +278,7 @@ type Extension struct {
 	Browser, StableKey string
 	ActiveTargets      int
 	InventoryReady     bool
+	PlaywriterVersion  string `json:"playwriterVersion,omitempty"`
 	ExtensionID        string `json:"extensionId,omitempty"`
 }
 

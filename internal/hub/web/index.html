@@ -10,7 +10,7 @@
 <body>
 <header><div class="wrap bar">
   <svg class="logo" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#4e48d9"/><g fill="none" stroke="white" stroke-width="2"><rect x="7" y="8" width="20" height="17" rx="3"/><path d="M7 14h20M11 11h2m2 0h2M14 19h6"/></g></svg>
-  <strong>Browser Hub</strong><span class="spacer"></span><span class="badge" id="health" role="status">连接中</span>
+  <strong>Browser Hub</strong><span class="ver" id="headerVersion"></span><span class="spacer"></span><span class="badge" id="health" role="status">连接中</span>
   <button id="help" aria-label="使用帮助" title="使用帮助">?</button>
   <button id="settings" class="plain" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>设置</button>
   <button id="refresh" class="plain" title="刷新状态"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>刷新</button>
@@ -23,7 +23,7 @@
     <div id="profiles"></div>
   </section>
   <section>
-    <div class="bar heading"><h2>日常浏览器</h2><span class="spacer"></span><span id="relay"></span><span id="relayActions" class="bar"></span></div>
+    <div class="bar heading"><h2>日常浏览器</h2><span class="spacer"></span><span id="relay" class="badge"></span></div>
     <div id="daily"></div>
   </section>
   <footer class="bar"><span id="address"></span><span id="time"></span><span class="spacer"></span>

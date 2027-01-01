@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
@@ -20,15 +21,18 @@ var web embed.FS
 type panelState struct {
 	Version string
 	preferences
-	Profiles       []Profile
-	Candidates     []Extension
-	Daily          *Profile
-	Key            string
-	Managed, Relay bool
-	RelayManaged   bool
-	RelayPID       int `json:",omitempty"`
-	RelayAvailable bool
-	RelayPackages  RelayPackages
+	Profiles            []Profile
+	Candidates          []Extension
+	Daily               *Profile
+	DailyExt            *Extension `json:",omitempty"`
+	Key                 string
+	Managed, Relay      bool
+	RelayManaged        bool
+	RelayPID            int    `json:",omitempty"`
+	RelayRuntimeVersion string `json:",omitempty"`
+	RelayRuntimePID     int    `json:",omitempty"`
+	RelayAvailable      bool
+	RelayPackages       RelayPackages
 }
 
 func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
@@ -73,12 +77,19 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	s.Relay = err == nil || relaySt.Online
 	s.RelayManaged = relaySt.Managed
 	s.RelayPID = relaySt.PID
+	s.RelayRuntimeVersion = relaySt.RuntimeVersion
+	s.RelayRuntimePID = relaySt.RuntimePID
 	s.RelayAvailable = pkgs.ActivePath != ""
 	s.RelayPackages = pkgs
 	if p, e := dailyRouteAt(m.relayHost(), s.Key, items); e == nil {
 		s.Daily = &p[0]
 	}
 	for _, item := range items {
+		if s.Key != "" && item.StableKey == s.Key && s.DailyExt == nil {
+			copyItem := item
+			copyItem.ExtensionID = ""
+			s.DailyExt = &copyItem
+		}
 		if _, e := dailyRouteAt(m.relayHost(), item.StableKey, items); e == nil && item.InventoryReady && item.ExtensionID != "" {
 			item.ExtensionID = ""
 			s.Candidates = append(s.Candidates, item)
@@ -101,6 +112,19 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 		}
 		if r.Method == "GET" {
 			path := r.URL.Path
+			if path == "/session" {
+				// 仅允许同源或本机直接访问续签，阻止跨站脚本获取会话 token。
+				if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+					http.Error(w, "forbidden", 403)
+					return
+				}
+				h.Set("Content-Type", "application/json; charset=utf-8")
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"Token":   panel.currentToken(),
+					"Version": version.Current,
+				})
+				return
+			}
 			if path == "/" {
 				path = "/index.html"
 			}
@@ -113,6 +137,11 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 			if err != nil {
 				http.NotFound(w, r)
 				return
+			}
+			if path == "/index.html" {
+				// 直接向同源页面注入当前会话 token 与版本号，避免本机直接打开 http://127.0.0.1:<port>/ 因无 token 空白。
+				meta := `<meta name="hub-token" content="` + panel.currentToken() + `"><meta name="hub-version" content="` + version.Current + `">`
+				data = bytes.Replace(data, []byte("</head>"), []byte(meta+"\n</head>"), 1)
 			}
 			h.Set("Content-Type", mime+"; charset=utf-8")
 			_, _ = w.Write(data)

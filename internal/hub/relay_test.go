@@ -250,18 +250,55 @@ process.on('SIGTERM', () => { server.close(() => process.exit(0)); });
 func TestPanelRelayOps(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"extensions":[]}`))
+		if r.URL.Path == "/version" {
+			_, _ = w.Write([]byte(`{"version":"0.17.0","pid":4242}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"extensions":[{"extensionId":"ext1","stableKey":"install:Edge:abc","browser":"Edge","activeTargets":1,"playwriterVersion":"0.12.0","inventoryReady":false}]}`))
 	}))
 	defer srv.Close()
 
-	m := Manager{Home: t.TempDir(), relayAddr: strings.TrimPrefix(srv.URL, "http://")}
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, "daily.key"), []byte("install:Edge:abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := Manager{Home: home, relayAddr: strings.TrimPrefix(srv.URL, "http://")}
 	defer m.Close()
 	if err := os.MkdirAll(filepath.Join(m.Home, "profiles"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	const host = "127.0.0.1:32457"
 	const origin = "http://" + host
-	handler := m.panelHandler(&dashboard{host: host, token: "private", expires: time.Now().Add(time.Hour)})
+	panel := &dashboard{host: host, token: "private", expires: time.Now().Add(time.Hour)}
+	handler := m.panelHandler(panel)
+
+	// 1. 验证直接访问 GET / 注入了 token 与 version
+	getIndex := httptest.NewRequest("GET", origin+"/", nil)
+	getIndex.Host = host
+	wIdx := httptest.NewRecorder()
+	handler.ServeHTTP(wIdx, getIndex)
+	if wIdx.Code != 200 || !strings.Contains(wIdx.Body.String(), `name="hub-token" content="private"`) || !strings.Contains(wIdx.Body.String(), `name="hub-version"`) {
+		t.Fatalf("GET / missing injected session meta: %d", wIdx.Code)
+	}
+
+	// 2. 验证 GET /session 仅放行同源、拒绝跨站 Sec-Fetch-Site
+	getSess := httptest.NewRequest("GET", origin+"/session", nil)
+	getSess.Host = host
+	getSess.Header.Set("Sec-Fetch-Site", "same-origin")
+	wSess := httptest.NewRecorder()
+	handler.ServeHTTP(wSess, getSess)
+	if wSess.Code != 200 || !strings.Contains(wSess.Body.String(), `"Token":"private"`) {
+		t.Fatalf("GET /session same-origin failed: %d %s", wSess.Code, wSess.Body.String())
+	}
+
+	crossSess := httptest.NewRequest("GET", origin+"/session", nil)
+	crossSess.Host = host
+	crossSess.Header.Set("Sec-Fetch-Site", "cross-site")
+	wCross := httptest.NewRecorder()
+	handler.ServeHTTP(wCross, crossSess)
+	if wCross.Code != 403 {
+		t.Fatalf("expected 403 for cross-site /session, got %d", wCross.Code)
+	}
 
 	post := func(body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", origin+"/api", strings.NewReader(body))
@@ -281,6 +318,12 @@ func TestPanelRelayOps(t *testing.T) {
 	var s panelState
 	if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil || !s.Relay || s.RelayManaged {
 		t.Fatalf("unexpected relay panel state: %+v %v", s, err)
+	}
+	if s.RelayRuntimeVersion != "0.17.0" || s.RelayRuntimePID != 4242 {
+		t.Fatalf("missing runtime relay version/pid: %+v", s)
+	}
+	if s.DailyExt == nil || s.DailyExt.PlaywriterVersion != "0.12.0" || s.DailyExt.InventoryReady || s.DailyExt.ExtensionID != "" {
+		t.Fatalf("unexpected DailyExt diagnostic info: %+v", s.DailyExt)
 	}
 
 	// 外部中继在线时，relay-stop 应返回 409

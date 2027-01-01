@@ -15,16 +15,18 @@ import (
 
 // RelayStatus 描述本机 Playwriter 中继的运行状态、托管情况与当前生效的包来源。
 type RelayStatus struct {
-	Online      bool
-	Managed     bool
-	PID         int `json:",omitempty"`
-	AutoStart   bool
-	Available   bool
-	Source      string `json:",omitempty"`
-	Label       string `json:",omitempty"`
-	Path        string `json:",omitempty"`
-	Version     string `json:",omitempty"`
-	EnvOverride bool   `json:",omitempty"`
+	Online         bool
+	Managed        bool
+	PID            int `json:",omitempty"`
+	RuntimeVersion string `json:",omitempty"`
+	RuntimePID     int `json:",omitempty"`
+	AutoStart      bool
+	Available      bool
+	Source         string `json:",omitempty"`
+	Label          string `json:",omitempty"`
+	Path           string `json:",omitempty"`
+	Version        string `json:",omitempty"`
+	EnvOverride    bool   `json:",omitempty"`
 }
 
 type relayProcess struct {
@@ -86,6 +88,20 @@ func (m *Manager) relayOnline(ctx context.Context) bool {
 	defer cancel()
 	_, err := m.extensions(checkCtx)
 	return err == nil
+}
+
+// relayRuntimeInfo 查询运行中 Playwriter 中继的 /version 接口，获取实际运行版本号与 PID。
+func (m *Manager) relayRuntimeInfo(ctx context.Context) (string, int) {
+	checkCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	var meta struct {
+		Version string `json:"version"`
+		PID     int    `json:"pid"`
+	}
+	if err := readJSON(checkCtx, "http://"+m.relayHost()+"/version", &meta); err != nil {
+		return "", 0
+	}
+	return strings.TrimSpace(meta.Version), meta.PID
 }
 
 // relayEnv 补齐最小 PATH，确保 macOS LaunchAgent / systemd 环境下脚本头部的 #!/usr/bin/env node 能找到运行时。
@@ -162,7 +178,7 @@ func (m *Manager) RelayPackages(ctx context.Context, refresh bool) RelayPackages
 	return pkgs
 }
 
-func (m *Manager) buildRelayStatus(online bool, proc *relayProcess, autoStart bool, pkgs RelayPackages) RelayStatus {
+func (m *Manager) buildRelayStatus(ctx context.Context, online bool, proc *relayProcess, autoStart bool, pkgs RelayPackages) RelayStatus {
 	st := RelayStatus{
 		Online:      online,
 		Managed:     proc != nil && !proc.exited(),
@@ -176,6 +192,11 @@ func (m *Manager) buildRelayStatus(online bool, proc *relayProcess, autoStart bo
 	}
 	if st.Managed {
 		st.PID = proc.pid
+	}
+	if online {
+		rtVer, rtPID := m.relayRuntimeInfo(ctx)
+		st.RuntimeVersion = rtVer
+		st.RuntimePID = rtPID
 	}
 	return st
 }
@@ -191,7 +212,7 @@ func (m *Manager) RelayStatus(ctx context.Context) RelayStatus {
 
 	autoStart, _ := m.relaySettings()
 	pkgs := m.RelayPackages(ctx, false)
-	return m.buildRelayStatus(m.relayOnline(ctx), proc, autoStart, pkgs)
+	return m.buildRelayStatus(ctx, m.relayOnline(ctx), proc, autoStart, pkgs)
 }
 
 // StartRelay 启动受 Browser Hub 托管的本机 Playwriter 中继；如已有外部中继在线则直接复用。
@@ -214,14 +235,14 @@ func (m *Manager) StartRelay(ctx context.Context) (RelayStatus, error) {
 	}
 	if m.relayProc != nil {
 		if m.relayOnline(ctx) {
-			return m.buildRelayStatus(true, m.relayProc, autoStart, pkgs), nil
+			return m.buildRelayStatus(ctx, true, m.relayProc, autoStart, pkgs), nil
 		}
 		_ = m.relayProc.stop()
 		m.relayProc = nil
 	}
 	// 若外部中继已在 19988 在线，直接复用，不抢占也不强杀。
 	if m.relayOnline(ctx) {
-		return m.buildRelayStatus(true, nil, autoStart, pkgs), nil
+		return m.buildRelayStatus(ctx, true, nil, autoStart, pkgs), nil
 	}
 
 	// 启动前未命中缓存时强制刷新一次探测，避免刚安装完 playwriter 仍读到旧缓存。
@@ -261,7 +282,7 @@ func (m *Manager) StartRelay(ctx context.Context) (RelayStatus, error) {
 		case <-proc.done:
 			// 并发场景下若外部中继刚刚占用了 19988，则复用外部中继。
 			if m.relayOnline(ctx) {
-				return m.buildRelayStatus(true, nil, autoStart, pkgs), nil
+				return m.buildRelayStatus(ctx, true, nil, autoStart, pkgs), nil
 			}
 			msg := strings.TrimSpace(stderr.String())
 			if len(msg) > 200 {
@@ -277,7 +298,7 @@ func (m *Manager) StartRelay(ctx context.Context) (RelayStatus, error) {
 		case <-tick.C:
 			if m.relayOnline(waitCtx) && !proc.exited() {
 				m.relayProc = proc
-				return m.buildRelayStatus(true, proc, autoStart, pkgs), nil
+				return m.buildRelayStatus(ctx, true, proc, autoStart, pkgs), nil
 			}
 		}
 	}
@@ -298,13 +319,13 @@ func (m *Manager) StopRelay(ctx context.Context) (RelayStatus, error) {
 		if m.relayOnline(ctx) {
 			return RelayStatus{}, errors.New("当前 Playwriter 中继由外部进程运行，Browser Hub 不会停止外部中继")
 		}
-		return m.buildRelayStatus(false, nil, autoStart, pkgs), nil
+		return m.buildRelayStatus(ctx, false, nil, autoStart, pkgs), nil
 	}
 	if err := m.relayProc.stop(); err != nil {
 		return RelayStatus{}, err
 	}
 	m.relayProc = nil
-	return m.buildRelayStatus(m.relayOnline(ctx), nil, autoStart, pkgs), nil
+	return m.buildRelayStatus(ctx, m.relayOnline(ctx), nil, autoStart, pkgs), nil
 }
 
 // InstallRelayPackage 在 <home>/relay 独立安装或更新 playwriter；若当前正在运行独立包中继，会先停再升级并自动恢复。

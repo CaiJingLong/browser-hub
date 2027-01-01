@@ -1,6 +1,12 @@
 'use strict'
 const $ = id => document.getElementById(id)
-let token = location.hash.slice(1) || localStorage.getItem('hub')
+const metaToken = document.querySelector('meta[name="hub-token"]')?.content || ''
+const metaVersion = document.querySelector('meta[name="hub-version"]')?.content || ''
+let token = metaToken || location.hash.slice(1) || localStorage.getItem('hub') || ''
+if (metaVersion) {
+  $('headerVersion').textContent = 'v' + metaVersion
+  $('version').textContent = 'v' + metaVersion
+}
 history.replaceState(null, '', '/')
 window.addEventListener('storage', e => {
   if (e.key === 'hub' && e.newValue) { token = e.newValue; request() }
@@ -12,6 +18,7 @@ let state, busy = false, timer, pending, queued
 const icons = {
   window: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M3 9h18M7 6.5h.1M10 6.5h.1',
   link: 'M9 15l6-6M8 10l-3 3a4.24 4.24 0 0 0 6 6l3-3M10 8l3-3a4.24 4.24 0 0 1 6 6l-3 3',
+  relay: 'M4 6h16v4H4zM4 14h16v4H4zM8 8h.01M8 16h.01',
   copy: 'M9 9h11v12H9zM15 6V3H4v12h2',
   stop: 'M5 5h14v14H5z',
   play: 'M6 4l13 8-13 8z',
@@ -127,24 +134,72 @@ $('labelForm').onsubmit = e => {
   request('label', editing, {Label:$('label').value, Pin:$('pin').checked})
 }
 function render(s) {
-  $('version').textContent = 'v' + s.Version
+  const verText = 'v' + s.Version
+  $('version').textContent = verText
+  $('headerVersion').textContent = verText
   $('newMode').textContent = (s.StartMode === 'headed' ? '以有头模式' : '以无头模式') + '启动，浏览器数据保存在独立目录中。'
   $('count').textContent = s.Profiles.filter(p => p.PID).length + ' 个运行中 / 共 ' + s.Profiles.length + ' 个'
   const rows = s.Profiles.map(managed)
   if (!rows.length) rows.push(row('window', '创建第一个实例', '未启动', '', '使用独立的持久化数据目录。', [button('启动 agent', () => request(s.StartMode === 'headed' ? 'show' : 'start', 'agent'), 'primary', 'play')]))
   $('profiles').replaceChildren(...rows)
+
+  // 日常浏览器卡片顶部总状态徽章
   const pkgs = s.RelayPackages || {}
-  const activeTag = pkgs.ActiveLabel ? ' · ' + pkgs.ActiveLabel + (pkgs.ActiveVersion ? ' v' + pkgs.ActiveVersion : '') : ''
-  $('relay').textContent = s.Relay
-    ? (s.RelayManaged ? 'Playwriter 中继在线 · Browser Hub 托管 (PID ' + s.RelayPID + ')' : 'Playwriter 中继在线 · 外部中继') + activeTag
-    : 'Playwriter 中继离线' + (pkgs.ActivePath ? activeTag : ' · 未检测到 playwriter')
-  const relayBtns = []
-  if (!s.Relay) {
-    relayBtns.push(button('启动中继', () => request('relay-start'), 'primary', 'play'))
-  } else if (s.RelayManaged) {
-    relayBtns.push(button('停止中继', () => confirmAction('停止 Playwriter 中继？', '停止后日常浏览器连接将断开，需要时可随时重新启动。', 'relay-stop', ''), 'danger', 'stop'))
+  const managers = pkgs.Managers || []
+  const relayBadge = $('relay')
+  relayBadge.className = 'badge ' + (s.Relay ? 'online' : 'wait')
+  relayBadge.textContent = s.Relay
+    ? '上游中继在线' + (s.RelayRuntimeVersion ? ' · v' + s.RelayRuntimeVersion : '')
+    : (s.RelayAvailable ? '上游中继未启动' : '上游中继未安装')
+
+  // 主界面第 1 行：上游 Playwriter 中继服务（无需进设置即可看到状态、版本号与快捷启停）
+  const autoTag = s.RelayAutoStart ? '随服务自启：开' : '随服务自启：关'
+  const selectedTag = pkgs.ActiveLabel
+    ? pkgs.ActiveLabel + (pkgs.ActiveVersion ? ' v' + pkgs.ActiveVersion : '')
+    : '未检测到可用包'
+  let relayStatusText, relayStatusCls, relayDetail
+  if (s.Relay && s.RelayManaged) {
+    relayStatusText = '运行中 · 托管'
+    relayStatusCls = 'online'
+    const runVer = s.RelayRuntimeVersion || pkgs.ActiveVersion
+    relayDetail = (runVer ? 'v' + runVer + ' · ' : '') + selectedTag + ' · PID ' + s.RelayPID + ' · ' + autoTag
+  } else if (s.Relay) {
+    relayStatusText = '运行中 · 外部'
+    relayStatusCls = 'online'
+    const runVer = s.RelayRuntimeVersion ? '运行版本 v' + s.RelayRuntimeVersion : '外部进程'
+    const pidPart = s.RelayRuntimePID ? ' · PID ' + s.RelayRuntimePID : ''
+    relayDetail = runVer + pidPart + ' · 本机已选 ' + selectedTag + ' · ' + autoTag
+  } else if (s.RelayAvailable) {
+    relayStatusText = '未启动'
+    relayStatusCls = 'wait'
+    relayDetail = '127.0.0.1:19988 未监听 · 已选 ' + selectedTag + ' · ' + autoTag
+  } else {
+    relayStatusText = '未安装'
+    relayStatusCls = 'wait'
+    relayDetail = '127.0.0.1:19988 未监听 · 未检测到 playwriter，可直接一键安装独立包或配置系统路径'
   }
-  $('relayActions').replaceChildren(...relayBtns)
+  const relayActions = []
+  if (!s.Relay) {
+    if (s.RelayAvailable) {
+      relayActions.push(button('启动中继', () => request('relay-start'), 'primary', 'play'))
+    } else if (managers.length) {
+      relayActions.push(button('安装独立包', () => request('relay-install', '', { Version: '', Manager: managers[0].Name }), 'primary'))
+    }
+  } else if (s.RelayManaged) {
+    relayActions.push(button('停止中继', () => confirmAction('停止 Playwriter 中继？', '停止后日常浏览器连接将断开，需要时可随时重新启动。', 'relay-stop', ''), 'danger', 'stop'))
+  }
+  relayActions.push(button(s.RelayAutoStart ? '自启：开' : '自启：关', () => request('settings', '', {
+    Port: s.Port,
+    Refresh: s.Refresh,
+    StartMode: s.StartMode,
+    RelayAutoStart: !s.RelayAutoStart,
+    PlaywriterBin: s.PlaywriterBin || '',
+  }), s.RelayAutoStart ? '' : 'plain'))
+  relayActions.push(button('包与来源', () => openSettings(), 'plain'))
+  const relayRow = row('relay', 'Playwriter 中继', relayStatusText, relayStatusCls, relayDetail, relayActions)
+  relayRow.classList.add('relay-row')
+
+  // 主界面第 2 行：daily 日常浏览器连接状态
   const actions = []
   if (s.Daily) actions.push(copy(s.Daily.WS))
   if (!s.Managed) {
@@ -152,10 +207,24 @@ function render(s) {
     else actions.push(button('配对浏览器', pairDialog))
   }
   const selected = s.Candidates?.find(item => item.StableKey === s.Key)
-  let detail = s.Key ? (s.Labels[s.Key] || selected?.Browser || '扩展') + ' · …' + s.Key.slice(-4) : '通过 Playwriter 扩展连接，支持零共享起手新建受控页或按需共享现有标签页。'
-  if (selected) detail += ' · 已共享 ' + selected.ActiveTargets + ' 项'
+  const extInfo = selected || s.DailyExt
+  const notReady = Boolean(s.Relay && s.Key && !s.Daily && s.DailyExt && !s.DailyExt.InventoryReady)
+  const dailyStatus = s.Daily ? '已连接'
+    : !s.Key ? '未配对'
+    : !s.Relay ? '已配对 · 等待中继'
+    : notReady ? '已配对 · 扩展未就绪'
+    : '已配对 · 离线'
+  let detail = s.Key
+    ? (s.Labels[s.Key] || extInfo?.Browser || '扩展') + ' · …' + s.Key.slice(-4)
+    : '通过 Playwriter 扩展连接，支持零共享起手新建受控页或按需共享现有标签页。'
+  if (extInfo?.PlaywriterVersion) detail += ' · 扩展 v' + extInfo.PlaywriterVersion
+  if (extInfo) detail += ' · 已共享 ' + extInfo.ActiveTargets + ' 项'
   if (s.Managed) detail += ' · 由服务环境变量指定'
-  $('daily').replaceChildren(row('link', 'daily', s.Daily ? '已连接' : s.Key ? '已配对 · 离线' : '未配对', s.Daily ? 'online' : 'wait', detail, actions))
+  if (!s.Relay && s.Key) detail += ' · 上游中继未启动，请先点击上方「启动中继」'
+  else if (notReady) detail += ' · 扩展已连上但未完成就绪握手，请在浏览器扩展页重载 Playwriter 扩展'
+  const dailyRow = row('link', 'daily', dailyStatus, s.Daily ? 'online' : 'wait', detail, actions)
+
+  $('daily').replaceChildren(relayRow, dailyRow)
   candidates(s)
   if ($('options').open) syncRelaySettings(s)
 }
@@ -242,7 +311,8 @@ function preview() {
   $('save').textContent = moved ? '保存并跳转' : '保存'
   $('settingsError').hidden = true
 }
-$('settings').onclick = () => {
+function openSettings() {
+  if (!state) return
   $('port').value = state.Port
   $('refreshRate').value = state.Refresh
   $('startMode').value = state.StartMode
@@ -253,6 +323,7 @@ $('settings').onclick = () => {
   preview()
   $('options').showModal()
 }
+$('settings').onclick = openSettings
 $('detectRelay').onclick = () => request('relay-detect')
 $('checkRelayLatest').onclick = () => {
   $('relayLatestInfo').textContent = '正在查询 npm 上的最新版本…'
@@ -301,6 +372,30 @@ function showUpdate(r) {
   $('releaseLink').textContent = r.Status.startsWith('source') ? '查看提交 ↗' : '查看版本 ↗'
   $('releaseLink').hidden = false
 }
+async function fetchAPI(op, name, extra, allowRetry = true) {
+  const res = await fetch('/api', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Op: op, Name: name, ...extra }),
+  })
+  if (res.status === 403 && allowRetry) {
+    // 服务重启或 token 轮换时，通过本机同源 /session 自动静默续签并重试
+    const sres = await fetch('/session', { cache: 'no-store' })
+    if (sres.ok) {
+      const info = await sres.json()
+      if (info.Version) {
+        $('headerVersion').textContent = 'v' + info.Version
+        $('version').textContent = 'v' + info.Version
+      }
+      if (info.Token) {
+        token = info.Token
+        localStorage.setItem('hub', token)
+        return fetchAPI(op, name, extra, false)
+      }
+    }
+  }
+  return res
+}
 async function request(op = 'state', name = '', extra = {}) {
   if (busy) {
     if (op !== 'state') queued = [op, name, extra]
@@ -313,8 +408,8 @@ async function request(op = 'state', name = '', extra = {}) {
     $('health').textContent = '处理中…'
   }
   try {
-    const res = await fetch('/api', {method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'}, body:JSON.stringify({Op:op,Name:name,...extra})})
-    if (res.status === 403) throw Error('请在本机终端运行 bh ui 打开授权页面。')
+    const res = await fetchAPI(op, name, extra)
+    if (res.status === 403) throw Error('管理页会话已失效，请刷新当前页面重试。')
     if (!res.ok) throw Error(await res.text())
     const s = await res.json()
     if (op === 'update') {
@@ -336,7 +431,7 @@ async function request(op = 'state', name = '', extra = {}) {
       location.replace(url.href)
       return
     }
-    if (op === 'settings') $('options').close()
+    if (op === 'settings' && $('options').open) $('options').close()
     if (localStorage.getItem('hub') !== token) localStorage.setItem('hub', token)
     if (JSON.stringify(s) !== JSON.stringify(state)) render(s)
     state = s
@@ -350,7 +445,7 @@ async function request(op = 'state', name = '', extra = {}) {
     $('time').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false})
     if (write) notify(op === 'relay-install' ? '独立包安装/更新完成' : op === 'relay-detect' ? '已刷新系统包检测结果' : '操作成功')
   } catch (e) {
-    if (op === 'settings' || op === 'update' || op === 'relay-install' || op === 'relay-detect' || op === 'relay-remove' || op === 'relay-latest') {
+    if (op === 'settings' && $('options').open || op === 'update' || op === 'relay-install' && $('options').open || op === 'relay-detect' || op === 'relay-remove' || op === 'relay-latest') {
       const targetId = op === 'update' ? 'updateStatus' : (op === 'relay-latest' ? 'relayLatestInfo' : 'settingsError')
       const info = $(targetId)
       info.textContent = e.message
@@ -360,12 +455,12 @@ async function request(op = 'state', name = '', extra = {}) {
     }
     if (op === 'label') $('pairing').close()
     $('error').hidden = false
-    $('error').textContent = e instanceof TypeError ? '无法连接管理服务，请重新运行 bh ui。' : e.message
+    $('error').textContent = e instanceof TypeError ? '无法连接管理服务，请确认 bh serve 正在运行后刷新页面。' : e.message
     $('health').className = 'badge wait'
     $('health').textContent = write ? '操作失败' : '连接异常'
     if (!write) {
       state = null
-      for (const id of ['profiles','daily','count','relay','relayActions','candidates','time']) $(id).replaceChildren()
+      for (const id of ['profiles','daily','count','relay','candidates','time']) $(id).replaceChildren()
       $('hint').textContent = $('error').textContent
     }
   } finally {
