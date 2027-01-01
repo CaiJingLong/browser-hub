@@ -5,6 +5,7 @@
 ```mermaid
 flowchart LR
     client[Local CDP client] -->|discover via bh cdp| hub
+    panel[Local dashboard] -->|authenticated loopback HTTP| hub
     agent[MCP client] -->|stdio| adapter[bh mcp NAME]
     adapter -->|check binding| hub[bh serve]
     adapter -->|stdio| pw[Playwriter]
@@ -29,6 +30,10 @@ On Unix the service requires private directories owned by the current user. On W
 
 The CDP data path goes directly to Chromium or through Playwriter's existing relay. Browser Hub discovers endpoints and does not implement its own CDP dialect. This preserves native browser-level commands for managed profiles. Connecting directly also means a client can close the browser. Use distinct profiles for independent tasks.
 
+## Optional dashboard
+
+The CLI requests a private link over the existing control channel. The supervisor starts a temporary HTTP listener on an OS-assigned loopback port and embeds all assets. Each new link replaces the previous listener. The page moves the random URL fragment into tab session storage and sends it as a bearer token. The supervisor verifies the host, origin and token and restricts the API to inventory, managed browser controls and explicit pairing. It exposes no script execution or daemon shutdown operation. The listener closes after eight hours or on shutdown.
+
 ## Managed profiles
 
 1. Validate the name and look up the running child. Repeated starts return the existing endpoint. Lifecycle operations are serialized to prevent conflicting launches.
@@ -51,4 +56,4 @@ One adapter process starts one Playwriter stdio subprocess and one upstream sess
 
 ## Current limits
 
-The initial design targets trusted users on one workstation. It omits remote access, account management, a dashboard and zero-downtime migration. It leaves browser indicators and website protections intact. The daemon reports child process state. CDP clients must handle transport failures independently.
+The initial design targets trusted users on one workstation. It omits remote access, account management and zero-downtime migration. It leaves browser indicators and website protections intact. The daemon reports child process state. CDP clients must handle transport failures independently.

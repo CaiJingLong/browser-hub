@@ -6,7 +6,15 @@ Browser Hub 在本机管理多套持久化浏览器配置。你可以让 Agent �
 
 ## 复制给 Agent 的安装提示词
 
-> 请从 https://github.com/CaiJingLong/browser-hub 为这台电脑安装 Browser Hub。自动识别操作系统、CPU 架构、用户会话及可用浏览器，先读最新 README 和安装脚本。已有仓库就复用，保留本地修改。检查 Go 1.26 及以上版本和 Edge、Chromium 或 Chrome，完成编译和测试。建议设置为开机登录后自启，权限允许时按系统选用 LaunchAgent、Windows 任务计划程序或 systemd 用户服务安装并启动。没有可用的用户服务管理器时先用前台模式验证并说明原因。默认使用名为 agent 的独立持久化无头配置，CDP 只在本机使用。未经我同意不要接入日常浏览器或修改其他 Agent 配置。检查服务状态和 CDP 地址，用临时本地测试页验证重启后数据仍在。告诉我如何通过 Playwriter 接入 MCP、切换有头和无头、查询状态及保留数据卸载，最后列出实测命令、安装路径、自启状态和未完成的检查。
+> 请从 https://github.com/CaiJingLong/browser-hub 为这台电脑安装 Browser Hub。自动识别操作系统、CPU 架构、用户会话及可用浏览器，先读最新 README 和安装脚本。已有仓库就复用，保留本地修改。检查 Go 1.26 及以上版本和 Edge、Chromium 或 Chrome，完成编译和测试。建议设置为开机登录后自启，权限允许时按系统选用 LaunchAgent、Windows 任务计划程序或 systemd 用户服务安装并启动。没有可用的用户服务管理器时先用前台模式验证并说明原因。默认使用名为 agent 的独立持久化无头配置，CDP 只在本机使用。未经我同意不要接入日常浏览器或修改其他 Agent 配置。检查服务状态和 CDP 地址，用临时本地测试页验证重启后数据仍在。告诉我如何用 `bh ui` 打开管理中台、通过 Playwriter 接入 MCP、切换有头和无头、查询状态及保留数据卸载，最后列出实测命令、安装路径、自启状态和未完成的检查。
+
+## 打开管理中台
+
+服务启动后运行 `bh ui`，在默认浏览器中打开中文管理页面。页面可新建、启停独立实例，切换有头与无头模式，复制 CDP 地址，以及配对或取消配对日常浏览器。停止的实例可从原目录重新启动。切换模式会重启浏览器，请先保存工作。
+
+![管理中台截图](docs/dashboard.png)
+
+管理页面仅监听本机，运行 `bh ui --print` 可以只输出私有链接。请勿分享该链接。重新运行任一命令、服务重启或经过 8 小时，原链接失效。
 
 ## 用独立浏览器跑通 CDP
 
@@ -50,7 +58,9 @@ MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏�
 
 在日常 Edge 安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需用 `playwriter serve --host 127.0.0.1` 启动本机中继。在要共享的页面点击扩展图标，用 `bh extensions` 确认对应的 `StableKey`。如果难以辨认，先断开其他扩展实例。
 
-将选中的标识写入服务环境变量 `BROWSER_HUB_DAILY_KEY`，可选的 `BROWSER_HUB_BROWSER` 指定浏览器可执行文件绝对路径。macOS 安装或重新安装时传入环境变量。Linux 写入 `~/.config/browser-hub/service.env`，一行一个 `变量名=值`，执行 `systemctl --user restart browser-hub`。Windows 设置用户环境变量后注销并重新登录。最后执行 `bh cdp daily` 验证。
+在 `bh ui` 中点击「配对浏览器」，核对扩展标识和共享目标数后确认。也可用 `bh pair <StableKey>`，通过 `bh status daily` 或 `bh cdp daily` 验证。选择结果保存在服务数据目录下的 `daily.key`，无需重启。显示已连接只表示扩展就绪，仍需在扩展中选择共享页面。`bh unpair` 移除保存的选择。要撤销现有连接，还需断开扩展。
+
+如需固定日常浏览器，可在服务环境中设置 `BROWSER_HUB_DAILY_KEY`，它优先于保存的选择，设置后无法在管理页面更改配对。可选的 `BROWSER_HUB_BROWSER` 指定浏览器可执行文件绝对路径。macOS 安装或重新安装时传入环境变量。Linux 写入 `~/.config/browser-hub/service.env`，一行一个 `变量名=值`，执行 `systemctl --user restart browser-hub`。Windows 设置用户环境变量后注销并重新登录。
 
 日常浏览器不受启停命令控制。中继只支持部分 CDP 功能，浏览器仍可能显示调试提示条。配对标识只用于选择浏览器。仅在可信单用户环境下运行，不要把本机调试端口或浏览器数据共享到网络。
 

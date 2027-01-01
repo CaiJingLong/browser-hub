@@ -27,7 +27,7 @@ func TestPairedExtension(t *testing.T) {
 	t.Setenv("BROWSER_HUB_HOME", home)
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
-	m := hub.Manager{Home: home, DailyKey: key}
+	m := hub.Manager{Home: home}
 	done := make(chan error, 1)
 	go func() { done <- m.Serve(ctx) }()
 	defer func() {
@@ -41,6 +41,9 @@ func TestPairedExtension(t *testing.T) {
 			break
 		}
 		time.Sleep(time.Millisecond * 10)
+	}
+	if _, err = hub.Call(ctx, home, "pair", key); err != nil {
+		t.Fatal(err)
 	}
 	if _, err = hub.Call(ctx, home, "status", "daily"); err != nil {
 		t.Fatal(err)
@@ -61,5 +64,11 @@ func TestPairedExtension(t *testing.T) {
 	res, err := s.CallTool(ctx, &mcp.CallToolParams{Name: "browser_execute", Arguments: map[string]any{"code": "console.log(typeof context.newPage)"}})
 	if err != nil || res.IsError {
 		t.Fatalf("paired session failed: %v", err)
+	}
+	if _, err = hub.Call(ctx, home, "unpair", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = hub.Call(ctx, home, "status", "daily"); err == nil {
+		t.Fatal("daily still enabled")
 	}
 }

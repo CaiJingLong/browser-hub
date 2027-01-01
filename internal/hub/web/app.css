@@ -1,0 +1,52 @@
+*{box-sizing:border-box}
+:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#172037;background:#f5f7fb;--muted:#637089;--line:#e5e9f1;--brand:#4945ce}
+body,h1,h2{margin:0}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{max-width:1040px;width:90%;margin:auto}
+.bar,.actions,.row,button,.badge{display:flex;align-items:center;gap:10px}
+header .bar{height:68px}
+strong{font-size:18px;letter-spacing:-.4px}
+.spacer{flex:1}
+.title{margin:44px 0 22px}
+h1{font-size:26px;letter-spacing:-.6px}
+h2{font-size:17px;font-weight:620}
+section,dialog{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 7px #1b264008;overflow:hidden}
+section{margin-bottom:22px}
+.heading{padding:19px 25px;border-bottom:1px solid var(--line)}
+small,footer,#relay,p,.secondary{font-size:13px;color:var(--muted)}
+.heading small{margin-left:5px}
+.row{padding:22px 25px;gap:16px;flex-wrap:wrap}
+.row+.row{border-top:1px solid var(--line)}
+.identity{flex:1;min-width:140px;overflow-wrap:anywhere}
+.identity b{font-size:16px}
+.identity .secondary{margin-top:4px}
+.badge{font-size:12px;width:fit-content;border-radius:30px;gap:6px;background:#f0f2f6;color:#586379;padding:3px 10px;white-space:nowrap}
+.badge:before{content:"";height:6px;width:6px;background:currentColor;border-radius:50%}
+.online{color:#097853;background:#e4f7ef}
+.wait{color:#965b0d;background:#fff3dc}
+.name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,input{font:inherit;border-radius:9px;padding:8px 14px}
+button{background:white;border:1px solid #dbe1ec;color:#303d57;cursor:pointer;font-size:13px;font-weight:500;gap:6px;justify-content:center}
+button:hover{background:#f4f6fc;border-color:#bcc6d9}
+button:disabled{opacity:.55;cursor:wait}
+.primary{background:var(--brand);color:white;border-color:var(--brand);box-shadow:0 2px 4px #3430981a}
+.primary:hover{background:#3633ac;border-color:#3633ac}
+.plain{border-color:transparent}
+.danger{color:#b73845}
+button svg,.icon svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;color:var(--brand);background:#eeedff}
+.icon svg{width:23px;height:23px}
+#daily .icon{background:#e5f4ff;color:#1267af}
+.actions{justify-content:flex-end;gap:8px;flex-wrap:wrap}
+footer{margin:26px 2px 40px;font-size:12px}
+dialog{padding:26px;width:min(440px,92vw);color:inherit;max-height:90vh;overflow:auto}
+dialog::backdrop{background:#0b163855}
+dialog .actions{margin-top:24px}
+dialog p{line-height:1.8;overflow-wrap:anywhere}
+a{color:var(--brand)}
+input{display:block;width:100%;border:1px solid #c7cee0;margin:7px 0}
+:focus-visible{outline:3px solid #aba9ff;outline-offset:2px}
+#candidates button{width:100%;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);padding:11px 19px;color:white;background:#1e2940;border-radius:10px;max-width:90%;overflow-wrap:anywhere}
+#error{background:#ffeeef;color:#952131;border-radius:9px;padding:12px;margin-bottom:16px;overflow-wrap:anywhere}
+@media(max-width:740px){.title{margin-top:25px}h1{font-size:22px}.row,.heading{padding:17px}.row .actions{width:100%;justify-content:flex-start}.row button{padding:8px 10px}header .bar{gap:6px}strong{font-size:16px}.bar .plain{padding:6px}.icon{width:38px;height:38px}.heading{gap:4px}.row{gap:12px}#relay{font-size:12px}}

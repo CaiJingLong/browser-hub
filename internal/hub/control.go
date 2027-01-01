@@ -33,6 +33,7 @@ type request struct{ Op, Name string }
 type response struct {
 	Profiles []Profile
 	Error    string
+	UI       string `json:",omitempty"`
 }
 
 func (m *Manager) Serve(ctx context.Context) error {
@@ -75,10 +76,15 @@ func (m *Manager) Serve(ctx context.Context) error {
 				cancelServe()
 				return
 			}
-			profiles, err := m.Do(child, q.Op, q.Name)
-			reply := response{Profiles: profiles}
-			if err != nil {
-				reply.Error = err.Error()
+			var reply response
+			var callErr error
+			if q.Op == "ui" {
+				reply.UI, callErr = m.openPanel()
+			} else {
+				reply.Profiles, callErr = m.Do(child, q.Op, q.Name)
+			}
+			if callErr != nil {
+				reply.Error = callErr.Error()
 			}
 			_ = json.NewEncoder(conn).Encode(reply)
 		}()
@@ -86,6 +92,28 @@ func (m *Manager) Serve(ctx context.Context) error {
 }
 
 func Call(ctx context.Context, home, op, name string) ([]Profile, error) {
+	reply, err := exchange(ctx, home, op, name)
+	if err != nil {
+		return nil, err
+	}
+	if op != "list" && op != "shutdown" && len(reply.Profiles) != 1 {
+		return nil, errors.New("invalid daemon response")
+	}
+	return reply.Profiles, nil
+}
+
+func PanelURL(ctx context.Context, home string) (string, error) {
+	reply, err := exchange(ctx, home, "ui", "")
+	if err != nil {
+		return "", err
+	}
+	if reply.UI == "" {
+		return "", errors.New("daemon does not support the dashboard")
+	}
+	return reply.UI, nil
+}
+
+func exchange(ctx context.Context, home, op, name string) (*response, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	conn, err := dial(dialCtx, home)
@@ -104,8 +132,5 @@ func Call(ctx context.Context, home, op, name string) ([]Profile, error) {
 	if reply.Error != "" {
 		return nil, errors.New(reply.Error)
 	}
-	if op != "list" && op != "shutdown" && len(reply.Profiles) != 1 {
-		return nil, errors.New("invalid daemon response")
-	}
-	return reply.Profiles, nil
+	return &reply, nil
 }

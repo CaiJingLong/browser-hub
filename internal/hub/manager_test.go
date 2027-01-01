@@ -99,6 +99,9 @@ func TestControl(t *testing.T) {
 	if _, err = Call(ctx, home, "stop", "daily"); err == nil {
 		t.Fatal("stopped daily")
 	}
+	if _, err = PanelURL(ctx, home); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = Call(ctx, home, "list", ""); err != nil {
 		t.Fatal(err)
 	}

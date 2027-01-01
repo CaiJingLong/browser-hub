@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -38,6 +39,8 @@ type Manager struct {
 	running                 map[string]*process
 	browserStderr           *os.File
 	closed                  bool
+	panel                   *http.Server
+	pairMu                  sync.Mutex
 }
 
 var namePattern = regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$")
@@ -168,6 +171,9 @@ func (m *Manager) start(ctx context.Context, name, mode string) (*process, error
 }
 
 func (m *Manager) Do(ctx context.Context, op, name string) ([]Profile, error) {
+	if op == "pair" || op == "unpair" {
+		return m.setPair(ctx, op, name)
+	}
 	if op != "list" && !namePattern.MatchString(name) {
 		return nil, errors.New("use a lowercase name starting with a letter, up to 40 letters, digits, - or _")
 	}
@@ -246,6 +252,9 @@ func (m *Manager) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.closed = true
+	if m.panel != nil {
+		_ = m.panel.Close()
+	}
 	var wg sync.WaitGroup
 	for _, p := range m.running {
 		wg.Add(1)
@@ -259,6 +268,7 @@ const relay = "127.0.0.1:19988"
 // Extension deliberately excludes account email and tab details.
 type Extension struct {
 	Browser, StableKey string
+	ActiveTargets      int
 	InventoryReady     bool
 	ExtensionID        string `json:"extensionId,omitempty"`
 }
@@ -272,14 +282,20 @@ func Extensions(ctx context.Context) ([]Extension, error) {
 }
 
 func (m *Manager) daily(ctx context.Context) ([]Profile, error) {
-	if m.DailyKey == "" {
-		return nil, errors.New("daily disabled; set BROWSER_HUB_DAILY_KEY on the daemon")
+	m.pairMu.Lock()
+	defer m.pairMu.Unlock()
+	key, err := m.pairKey()
+	if err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return nil, errors.New("daily disabled; use bh ui or bh pair STABLE_KEY")
 	}
 	items, err := Extensions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return dailyRoute(m.DailyKey, items)
+	return dailyRoute(key, items)
 }
 
 func dailyRoute(key string, items []Extension) ([]Profile, error) {
