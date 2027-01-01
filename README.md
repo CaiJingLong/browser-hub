@@ -18,6 +18,10 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 
 Try “Use $browser-hub to check my service and verify the agent profile”. Installing the Skill alone leaves the service and MCP settings unchanged.
 
+To make Browser Hub the default for a particular agent, add this to that agent's personal instructions. Keep agents that should use native controls, such as Codex with Computer Use, outside the rule. If several agents share a skills directory, install or link the [Skill](skills/browser-hub/SKILL.md#choose-and-control-a-browser) only in the intended clients.
+
+> Use native search for public information. When a task requires browser interaction or rendering, follow the browser-hub Skill and use Browser Hub unless I specify another tool. Use my daily browser only when I request its session or an existing tab.
+
 ## CLI example with a running service
 
 ```sh

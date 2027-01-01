@@ -18,6 +18,10 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 
 其他客户端可将 `codex` 换成 Skills CLI 支持的 Agent 名。安装后可直接说「用 $browser-hub 检查服务和 agent 实例」「把刷新间隔改成 30 秒」或「检查新版，暂不升级」。需要手动操作时让 Agent 把指定实例切到有头模式，处理完再切回无头。
 
+要让某个 Agent 默认使用 Browser Hub，可以把下面这段话加入它的用户级提示词。希望继续使用原生控制的 Agent（例如使用 Computer Use 的 Codex）可保留原设置。多个 Agent 共用技能目录时，建议只在目标客户端的专属目录安装或链接[共享 Skill](skills/browser-hub/SKILL.md#choose-and-control-a-browser)。
+
+> 公开信息优先使用原生搜索。需要操作网页或查看动态渲染结果时，除非我另有指定，否则按 browser-hub Skill 的流程优先使用 Browser Hub。仅在我要求使用日常登录态或已有标签页时连接日常浏览器。
+
 ## 打开管理中台
 
 服务启动后运行 `bh ui`，在默认浏览器中打开中文管理页面。页面可新建、启停独立实例，切换有头与无头模式，复制 CDP 地址，以及配对或取消配对日常浏览器。停止的实例可从原目录重新启动。切换模式会重启浏览器，请先保存工作。

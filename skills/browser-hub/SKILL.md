@@ -1,6 +1,6 @@
 ---
 name: browser-hub
-description: Install, verify, configure, update or remove CaiJingLong/browser-hub and manage its bh service, persistent browser profiles, local dashboard, CDP endpoints, Playwriter pairing and MCP routing on macOS, Linux and Windows. Use for Browser Hub management requests such as 安装浏览器中台、管理 bh 实例、切换有头无头、配置日常浏览器. Ordinary web browsing does not need this skill.
+description: Use Browser Hub for browser control, rendered pages, clicks, forms, screenshots and authorized interactions with existing tabs when selected by the user or agent policy. Install, verify, configure, update or remove CaiJingLong/browser-hub and manage bh profiles, CDP, Playwriter pairing and optional MCP. 适用于操作网页、查看动态内容、使用已共享的日常标签页、管理浏览器中台和切换有头无头。普通信息检索优先使用原生搜索。
 ---
 
 # Browser Hub
@@ -10,10 +10,19 @@ Manage the user's local Browser Hub installation in their language. Run the requ
 ## Start here
 
 - For installation, repair, upgrades, login startup or removal, read [installation and lifecycle](references/install.md). Start with read-only checks. Before installation, explain what is present and ask in one ordinary message which components, client scope and startup mode the user wants. Wait for their reply where choices are unresolved. Honor explicit selections. Selecting the Skill alone never authorizes installing the service, MCP or browser extensions.
-- Only start a profile if requested. Use `agent` in headless mode for an unspecified isolated browser. Never treat a general service installation as consent to pair a daily browser. Keep unselected components unchanged.
+- For browser tasks, follow the user's choice and the host agent's routing rules. Keep an existing preference for native browser control unless the user selects Browser Hub. Installation alone never authorizes starting a browser or pairing a daily browser.
 - For existing installations, check `bh version` and `bh list`. Use the installed absolute path if PATH lacks it. With Node.js 22+, run `node "<skill-dir>/scripts/manage.mjs" doctor` for a local, read-only inventory that omits endpoints, extension identifiers and private links. Set `BH_BIN` to the absolute executable path for a custom installation.
 - Distinguish a missing executable, an unreachable service, and a stopped profile. An empty list means the service is reachable. A healthy installation needs no reinstall. Do not start browsers for a status-only request.
 - Use [connections and settings](references/operations.md) for the dashboard, daily browser, Playwriter, MCP, settings or diagnostics.
+
+## Choose and control a browser
+
+1. Use native search for public information and direct retrieval for readable pages. Open a browser when the task needs rendering, interaction or browser state.
+2. For Browser Hub tasks, reuse the named managed profile or default to `agent`. If stopped, run `bh start agent` to start it headless. Respect an already visible window. Use a separate tab for the task and a separate profile for an independent account.
+3. Use `daily` only when the user wants their existing browser session or tab. Check `bh status daily` and confirm the intended page is shared. If unavailable or ambiguous, follow the [pairing guide](references/operations.md#daily-browser) with the user. Never silently switch profiles, pair an extension or inspect unrelated tabs.
+4. Pass the output of `bh cdp NAME` directly to a client that attaches to an existing browser. For example, use Playwright's `chromium.connectOverCDP` and the existing context for a managed profile. Avoid launching a second browser. An already configured MCP adapter for the same profile is also suitable. Verify the actual page result, close only tabs you created and disconnect your client.
+5. For a manual step on a managed profile, save work and coordinate the restart before `bh show NAME`. Let the user complete the step on an unlocked desktop. Return a previously headless profile to that mode with `bh hide NAME` when the user is finished and it is safe to restart. Reconnect after **each** change. Never use these commands on `daily`.
+6. On failure, check the executable, service, profile and client in that order. Resume an existing stopped service if appropriate, verify readiness and retry the connection. If still blocked, explain the failing step. Do not launch an unmanaged browser, attach to another debugging port or replay an action whose outcome is uncertain.
 
 ## Operate named profiles
 
