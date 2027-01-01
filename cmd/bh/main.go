@@ -12,7 +12,6 @@ import (
 	"runtime"
 	"syscall"
 
-	"github.com/CaiJingLong/browser-hub/internal/bridge"
 	"github.com/CaiJingLong/browser-hub/internal/hub"
 	"github.com/CaiJingLong/browser-hub/internal/version"
 )
@@ -30,7 +29,7 @@ bh start NAME                  start headless if stopped
 bh show NAME | bh hide NAME    restart headed or headless using the same profile
 bh stop NAME                   stop a managed browser
 bh status NAME | bh cdp NAME   print JSON status or a CDP WebSocket URL
-bh mcp NAME                    run a profile-bound Playwriter MCP adapter on stdio
+bh mcp NAME                    run the separately installed bh-mcp adapter
 
 NAME is a lowercase profile name. "daily" is reserved for an explicitly paired extension.`
 
@@ -127,7 +126,18 @@ func run(ctx context.Context, args []string) error {
 		}
 		name = args[1]
 		if op == "mcp" {
-			return bridge.Serve(ctx, home, name)
+			adapter := os.Getenv("BROWSER_HUB_MCP")
+			if adapter == "" {
+				adapter = "bh-mcp"
+			} else if !filepath.IsAbs(adapter) {
+				return errors.New("BROWSER_HUB_MCP must be an absolute executable path")
+			}
+			cmd := exec.CommandContext(ctx, adapter, name)
+			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+			if cmd.Err != nil {
+				return errors.New("optional bh-mcp not found. Install it separately or set BROWSER_HUB_MCP (see INSTALL.md)")
+			}
+			return cmd.Run()
 		}
 		if op == "cdp" {
 			op = "status"

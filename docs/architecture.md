@@ -6,7 +6,7 @@
 flowchart LR
     client[Local CDP client] -->|discover via bh cdp| hub
     panel[Local dashboard] -->|authenticated loopback HTTP| hub
-    agent[MCP client] -->|stdio| adapter[bh mcp NAME]
+    agent[MCP client] -->|stdio| adapter[Optional bh-mcp NAME]
     adapter -->|check binding| hub[bh serve]
     adapter -->|stdio| pw[Playwriter]
     hub -->|spawn and stop| managed[Managed Edge or Chromium]
@@ -18,7 +18,7 @@ flowchart LR
     relay -->|extension| daily[User-owned browser]
 ```
 
-The supervisor owns process lifecycle. Clients send one JSON request per connection. No management TCP listener is needed.
+The supervisor owns process lifecycle. Clients send one JSON request per connection. CLI operations use private IPC. The dashboard has its own loopback HTTP listener. The CLI can still control profiles if the dashboard port is occupied.
 
 | OS | Control channel | Startup |
 | --- | --- | --- |
@@ -51,6 +51,12 @@ A graceful daemon exit closes its managed children. A crashed daemon can leave a
 `daily` is reserved. The operator supplies one stable installation key. Each lookup requires exactly one ready match in the local extension inventory. Ambiguous, missing and offline routes fail. The WebSocket URL selects the current extension connection ID. A browser key is a routing hint, not proof of identity.
 
 The supervisor never launches or closes the daily browser. The Playwriter extension and relay control supported CDP operations and tab sharing. No automatic fallback from a failed managed launch to a user's signed-in browser is allowed.
+
+## Optional integrations
+
+The Skill is distributed from the repository's `skills/browser-hub` directory. No runtime process loads it. The optional Node helper reads local service state, verifies managed CDP and can submit user-selected settings through the dashboard API. Settings changes renew dashboard authorization.
+
+The MCP adapter is a separate Go module under `mcp/`. It shares the core's IPC client via the local source checkout. The core module has no dependency on the adapter or the MCP SDK. Existing clients can launch `bh mcp NAME` to invoke an installed `bh-mcp NAME`. Native CDP and daily extension discovery work without an MCP client.
 
 ## MCP session
 

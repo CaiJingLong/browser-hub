@@ -24,7 +24,9 @@ Run `bh extensions` to identify ready extensions. When ambiguous, compare the in
 
 ## Connect another agent
 
-Use the managed CDP endpoint directly when supported. For MCP, install Playwriter separately if needed. The tested CLI version is 0.17.0. Start the chosen profile, then configure only the requested client, preserving unrelated entries. Launch the absolute `bh` binary with arguments `["mcp","agent"]` over stdio, substituting the selected profile. If needed set `BROWSER_HUB_PLAYWRITER` to the absolute Playwriter executable in the MCP client's environment. Verify with `browser_status`. Only trusted clients should receive `browser_execute`. Reconnect after a mode change. Never embed CDP URLs or dashboard credentials in a persistent configuration.
+Use the managed CDP endpoint directly when supported. MCP is an independent choice. From the matching Browser Hub source checkout, build and install the optional adapter with Go 1.26+ using `go -C mcp install ./cmd/bh-mcp`. Locate the resulting binary in GOBIN or the first GOPATH bin directory, and verify with `bh-mcp --version`. Install Playwriter separately if selected and needed. The tested CLI version is 0.17.0.
+
+Start the chosen profile, then configure only the requested client, preserving unrelated entries. Launch the absolute `bh-mcp` binary with arguments `["agent"]` over stdio, substituting the selected profile. Existing `bh mcp NAME` configurations require the separate adapter on PATH or an absolute `BROWSER_HUB_MCP` path. Set `BROWSER_HUB_PLAYWRITER` to the absolute Playwriter executable if necessary. Verify with `browser_status`. Only trusted clients should receive `browser_execute`. Reconnect after a mode change. Never embed CDP URLs or dashboard credentials in a persistent configuration.
 
 ## Troubleshooting
 

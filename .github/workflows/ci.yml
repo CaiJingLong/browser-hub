@@ -43,10 +43,11 @@ jobs:
         env:
           BH_BROWSER_TEST: '1'
         run: go test -v -count=1 -run TestBrowserLifecycle ./internal/hub
-      - name: Verify standalone agent skill against an isolated supervisor
-        env:
-          BH_SKILL_TEST: '1'
-        run: go test -v -count=1 -run TestAgentSkill ./cmd/bh
+      - name: Check that core excludes MCP
+        shell: bash
+        run: |
+          go list -deps ./cmd/bh > "$RUNNER_TEMP/bh-deps"
+          if grep -E 'modelcontextprotocol|browser-hub/mcp/' "$RUNNER_TEMP/bh-deps"; then exit 1; fi
 
   package:
     runs-on: ubuntu-latest

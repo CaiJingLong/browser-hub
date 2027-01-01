@@ -1,14 +1,16 @@
 # Browser Hub
 
-[English](README.md) · [架构设计](docs/architecture.md) · [依赖说明](docs/dependencies.md) · [安全边界](SECURITY.md)
+[安装指南](INSTALL.zh-CN.md) · [English](README.md) · [架构设计](docs/architecture.md) · [依赖说明](docs/dependencies.md) · [安全边界](SECURITY.md)
 
 Browser Hub 在本机管理多套持久化浏览器配置。你可以让 Agent 在独立的 Edge 中后台工作，遇到需要手动处理的步骤时打开窗口，处理完再切回无头模式。日常浏览器需要单独配对。
 
 ## 一句话交给 Agent 安装
 
-> 请把 https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub 中的 browser-hub Skill 安装到当前 Agent，立即读取 SKILL.md 并按本机系统安装或复用 Browser Hub，启用当前用户登录自启，启动独立无头实例 agent，验证本机 CDP 和重启后数据保留，报告版本、安装路径和自启状态。不要配对日常浏览器或改动其他 Agent。
+> 请阅读 https://github.com/CaiJingLong/browser-hub/blob/main/INSTALL.zh-CN.md ，先只读检查这台电脑，告诉我已有的组件，询问我需要安装哪些内容、是否登录自启。等我选择后，只安装并验证我选中的部分。
 
-也可以用 [Skills CLI](https://github.com/vercel-labs/skills) 单独为 Codex 安装 [Skill](skills/browser-hub/SKILL.md)。这条终端命令只安装 Skill，服务由 Agent 按需部署。
+[安装指南](INSTALL.zh-CN.md) 包含各系统的下载、编译、临时运行、自启和卸载步骤。核心提供 CLI、服务和管理页面。独立浏览器可直接使用原生 CDP。Skill、MCP、日常浏览器连接分别按需选择。
+
+如果只想给当前用户的 Codex 安装 [Skill](https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub)，可以使用下面的 [Skills CLI](https://github.com/vercel-labs/skills) 命令。仅限当前项目时去掉 `-g`。
 
 ```sh
 npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex -y
@@ -32,19 +34,11 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 
 运行 `bh version` 查看版本，`bh update` 或 `bh update --check` 检查 [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases)。检查不会安装或重启服务。首次发布前，源码构建会在 Git 可用时比较 main 的提交。
 
-从发布页下载与系统和 CPU 匹配的压缩包，按 SHA256SUMS 校验，解压后直接运行下表中的安装命令，无需编译。Intel、AMD 64 位选 amd64，Apple 芯片或其他 ARM64 设备选 arm64。升级前保存工作并停止受管浏览器，再用新版安装脚本重新安装。
+从[安装指南](INSTALL.zh-CN.md) 选择发布包或源码。启用登录自启后只启动服务，浏览器按需启动。各平台的核心包不含 Skill 或 MCP 适配器。
 
 ## 用独立浏览器跑通 CDP
 
-安装 Go 1.26 或更新版本及 Edge、Chromium 或 Chrome。在仓库根目录执行 `go test ./...`。下面是各平台的命令速查。安装脚本均支持 `install`、`status` 和 `uninstall`。使用普通用户运行，启动服务后再按需打开浏览器。
-
-| 系统 | 编译 | 安装并启用登录自启 | 命令路径 |
-| --- | --- | --- | --- |
-| macOS | `make build` | `scripts/launchagent.sh install` | `~/.local/bin/bh` |
-| Linux | `make build` | `scripts/systemd.sh install` | `~/.local/bin/bh` |
-| Windows PowerShell | `go build -trimpath -o bin/bh.exe ./cmd/bh` | `.\scripts\task.ps1 install` | `$env:LOCALAPPDATA\BrowserHub\bh.exe` |
-
-把命令所在目录加入 PATH，或使用绝对路径。macOS 和 Windows 优先选择 Edge，Linux 优先选择 Google Chrome。需要指定浏览器时，在服务环境中设置 `BROWSER_HUB_BROWSER` 为可执行文件的绝对路径。没有服务管理器时用 `bh serve` 在前台运行，另开终端操作。Linux 有头模式需要可用的图形会话。更新或卸载服务前先保存工作。
+以下命令假设服务已经启动，且 `bh` 在 PATH 上。已有实例执行 `start` 时保持当前模式。名称以小写字母开头，最多 40 个字符，允许小写字母、数字、下划线和连字符。`daily` 为保留名称。
 
 ```sh
 bh start agent
@@ -62,19 +56,29 @@ bh cdp agent
 | `bh hide agent` | 使用原目录重启为无头浏览器 |
 | `bh stop agent` | 停止浏览器，保留数据 |
 | `bh extensions` | 列出本机 Playwriter 中继已连接的浏览器标识 |
-| `bh mcp agent` | 启动绑定到指定浏览器的 stdio MCP 适配器 |
+| `bh-mcp agent` | 调用单独安装的 stdio MCP 适配器 |
 
 每套配置位于用户主目录的 `.browser-hub/profiles/<名称>`。已持久化的网页数据会保留，未提交的表单、页面内存与旧连接可能丢失。切换前先保存工作并结束 Agent 当前操作。锁屏期间可运行无头实例，手动操作窗口仍需解锁。
 
+## 核心配置
+
+| 变量 | 用途 |
+| --- | --- |
+| `BROWSER_HUB_HOME` | 自管前台服务与客户端使用同一绝对路径。随附的登录脚本使用默认的 `~/.browser-hub`。 |
+| `BROWSER_HUB_BROWSER` | 服务启动浏览器时使用的可执行文件绝对路径。默认 macOS 和 Windows 优先 Edge，Linux 优先 Google Chrome。 |
+| `BROWSER_HUB_DAILY_KEY` | 服务侧覆盖日常浏览器配对，未设置时使用本机保存的选择。 |
+| `BROWSER_HUB_MCP` | 兼容入口 `bh mcp NAME` 指定外部适配器的绝对路径。 |
+| `BROWSER_HUB_PLAYWRITER` | 在 MCP 客户端配置中指定 Playwriter 可执行文件，默认从 PATH 查找。 |
+
 ## 接入其他 Agent
 
-原生 CDP 路径不依赖扩展。需要 MCP 时另行安装 [Playwriter](https://github.com/remorses/playwriter)，本项目测试版本为 `0.17.0`。先启动浏览器，再按 [MCP 配置示例](README.md#optional-playwriter-adapter) 为客户端填入两个可执行文件的绝对路径。
+支持原生 CDP 的客户端可以直接使用 `bh cdp agent`。只有需要 MCP 时，才按[安装指南](INSTALL.zh-CN.md) 安装独立的 `bh-mcp` 与 Playwriter CLI，再按 [MCP 配置示例](README.md#optional-playwriter-adapter) 给选定的客户端配置绝对路径。旧的 `bh mcp NAME` 命令会转发给 PATH 上的 `bh-mcp` 或环境变量 `BROWSER_HUB_MCP` 指定的可执行文件，不会自动安装。
 
 MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏览器，切换模式后需要重新连接。多个 Agent 使用相同名称时共享浏览器数据，账号需要隔离时请使用不同名称。
 
 ## 接入日常 Edge
 
-在日常 Edge 安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需用 `playwriter serve --host 127.0.0.1` 启动本机中继。在要共享的页面点击扩展图标，用 `bh extensions` 确认对应的 `StableKey`。如果难以辨认，先断开其他扩展实例。
+在日常 Edge 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，按需安装 Playwriter CLI 并用 `playwriter serve --host 127.0.0.1` 启动本机中继。先打开配对窗口，再在要共享的页面点击扩展图标。根据新增共享数、备注和尾号核对实例。日常连接可独立使用，不要求安装 MCP。
 
 在 `bh ui` 中点击「配对浏览器」，核对扩展标识和共享目标数后确认。也可用 `bh pair <StableKey>`，通过 `bh status daily` 或 `bh cdp daily` 验证。选择结果保存在服务数据目录下的 `daily.key`，无需重启。显示已连接只表示扩展就绪，仍需在扩展中选择共享页面。`bh unpair` 移除保存的选择。要撤销现有连接，还需断开扩展。
 
@@ -82,4 +86,4 @@ MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏�
 
 日常浏览器不受启停命令控制。中继只支持部分 CDP 功能，浏览器仍可能显示调试提示条。配对标识只用于选择浏览器。仅在可信单用户环境下运行，不要把本机调试端口或浏览器数据共享到网络。
 
-需要卸载时，将上表安装命令的 `install` 换为 `uninstall`，浏览器数据目录会保留。项目使用 [MIT 许可证](LICENSE)。
+[按组件卸载](INSTALL.zh-CN.md) 时保留浏览器数据目录。项目使用 [MIT 许可证](LICENSE)。

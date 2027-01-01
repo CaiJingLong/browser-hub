@@ -34,7 +34,7 @@
 <dialog id="guide">
   <h2>如何使用 Browser Hub</h2>
   <h3>1. 安装并启动</h3>
-  <p>下载与系统、处理器匹配的<a href="https://github.com/CaiJingLong/browser-hub/releases" target="_blank" rel="noreferrer">版本包</a>，解压后在根目录运行对应命令，启用登录自启。也可按<a href="https://github.com/CaiJingLong/browser-hub/blob/main/README.zh-CN.md" target="_blank" rel="noreferrer">中文指南</a>从源码编译。</p>
+  <p>先看<a href="https://github.com/CaiJingLong/browser-hub/blob/main/INSTALL.zh-CN.md" target="_blank" rel="noreferrer">按需安装指南</a>。核心包含本地服务、管理页和原生 CDP。Skill、MCP 和日常浏览器扩展均可单独选择。临时运行用 <code>bh serve</code>，需要登录自启时才执行以下命令。</p>
   <pre>macOS    scripts/launchagent.sh install
 Linux    scripts/systemd.sh install
 Windows  .\scripts\task.ps1 install</pre>
@@ -43,9 +43,9 @@ Windows  .\scripts\task.ps1 install</pre>
   <pre>bh ui           打开管理页
 bh start agent  启动独立实例
 bh cdp agent    获取 CDP 地址
-bh mcp agent    通过 Playwriter 启动 MCP</pre>
+bh-mcp agent    启动另装的 MCP 适配器</pre>
   <h3>3. 连接日常浏览器</h3>
-  <p>安装 Playwriter 扩展与命令行工具，运行 <code>playwriter serve --host 127.0.0.1</code>。打开配对窗口后，在要共享的普通网页上点扩展图标，查看哪一行共享数量增加。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
+  <p>仅在需要时安装 Playwriter 扩展和命令行工具，运行 <code>playwriter serve --host 127.0.0.1</code>。无需 MCP。打开配对窗口后，在要共享的普通网页上点扩展图标，查看哪一行新增共享。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
   <div class="actions"><button class="cancel primary">知道了</button></div>
 </dialog>
 <dialog id="updates">

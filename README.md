@@ -1,22 +1,24 @@
 # Browser Hub
 
-[中文说明](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Install](INSTALL.md) · [中文说明](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 Browser Hub gives local tools a named browser to work with. Start a persistent Edge or Chromium profile in the background, open it for a manual step, then return to headless mode. A separate, opt-in route connects to a browser you already use.
 
 ## Install with one agent prompt
 
-> Install the browser-hub skill from https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub for this agent. Read SKILL.md now, detect my platform, install or reuse Browser Hub, enable startup at sign-in for my user, start an isolated headless profile named agent, verify local CDP and persistence across restart, and report the version, paths and startup status. Leave my daily browser and other agents unchanged.
+> Read https://github.com/CaiJingLong/browser-hub/blob/main/INSTALL.md and inspect this machine without making changes. Tell me what is already installed and ask which components I want and whether to start at sign-in. Wait for my choice, then install and verify only the selected items.
 
-To install just the [skill](skills/browser-hub/SKILL.md) for Codex with the [Skills CLI](https://github.com/vercel-labs/skills), run the following command. The agent can then install and manage the service on demand.
+The [installation guide](INSTALL.md) covers temporary operation, user services, release archives and source builds. Core includes the CLI, supervisor and dashboard. The [Agent Skill](https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub), [MCP adapter](#optional-playwriter-adapter) and [daily browser connection](#pair-a-daily-browser) are independent choices. A managed CDP browser needs none of these add-ons.
+
+For **Skill only** in Codex, the following [Skills CLI](https://github.com/vercel-labs/skills) command uses current-user scope. Omit `-g` for project scope. Replace `codex` with the intended agent ID if needed.
 
 ```sh
 npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex -y
 ```
 
-Replace `codex` with another supported agent ID if needed. Try “Use $browser-hub to check my service and verify the agent profile”, “Set the dashboard refresh interval to 30 seconds” or “Check for updates without installing them”.
+Try “Use $browser-hub to check my service and verify the agent profile”. Installing the Skill alone leaves the service and MCP settings unchanged.
 
-## CLI example
+## CLI example with a running service
 
 ```sh
 bh start research
@@ -26,7 +28,7 @@ bh hide research      # restart headless
 bh stop research      # keep the data directory
 ```
 
-**Early version.** Targets macOS, Windows and Linux. A mode change restarts the browser and disconnects clients. Save work before switching.
+Profiles live under `~/.browser-hub/profiles/NAME`. Names start with a lowercase letter, then use lowercase letters, digits, hyphens or underscores, up to 40 characters total. A mode change restarts the browser and disconnects clients. Save work before switching.
 
 | Route | Managed profile such as `research` | `daily` |
 | --- | --- | --- |
@@ -36,25 +38,9 @@ bh stop research      # keep the data directory
 | Lifecycle | Start, stop, show, hide | No lifecycle commands |
 | Requirements | Installed Chromium-family browser | Playwriter relay and explicitly paired extension |
 
-## Quick start
+## Native CDP
 
-Install Go 1.26 or newer and a Chromium-family browser. The native CDP path needs no extensions or Node.js. On Windows, use `go build -trimpath -o bin/bh.exe ./cmd/bh` instead of `make build`, then run `.\bin\bh.exe serve`.
-
-```sh
-git clone https://github.com/CaiJingLong/browser-hub.git
-cd browser-hub
-make build
-./bin/bh serve
-```
-
-In another terminal, from the same directory:
-
-```sh
-./bin/bh start agent
-./bin/bh list
-./bin/bh status agent
-./bin/bh cdp agent
-```
+Run `bh list` to see running managed instances. `bh status NAME` reports a single instance. Starting a running profile keeps its current mode. The dashboard also lists stopped profiles.
 
 `status` includes the PID, mode, HTTP base URL and WebSocket endpoint. Append `/json/version` or `/json/list` to the managed HTTP base. Discover the address again after every restart. For example, with Playwright installed in your own JS project:
 
@@ -87,54 +73,47 @@ Settings persist in `~/.browser-hub/browsers.json`. Change the port, refresh int
 
 Use `bh version` to see the installed version and `bh update` or `bh update --check` to check [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). Before the first release, source builds compare their base revision to main when Git is available. Checks never replace the binary or restart the service. Download the matching package, verify SHA256SUMS and extract it. Run the platform installer below from the extracted directory. No Go toolchain is needed for packaged binaries.
 
-## Run at sign-in
+## Configuration
 
-Stop a foreground supervisor with `bh shutdown` before installing. Save work before upgrading or removing a service. Use your desktop account. Each installer accepts `install`, `status` or `uninstall`. Removing a service retains profiles.
-
-| Platform | Install after building | User service | CLI |
-| --- | --- | --- | --- |
-| macOS | `scripts/launchagent.sh install` | LaunchAgent | `~/.local/bin/bh` |
-| Linux | `scripts/systemd.sh install` | systemd user unit | `~/.local/bin/bh` |
-| Windows | `.\scripts\task.ps1 install` in PowerShell | Interactive logon task | `$env:LOCALAPPDATA\BrowserHub\bh.exe` |
-
-Add the CLI directory to your PATH or use its full path. Login startup makes the supervisor available. Start browsers on demand. Linux hosts without systemd can run `bh serve` under their own user supervisor. Headed mode needs a graphical session and a valid display environment.
+See [installation and removal](INSTALL.md) for per-platform commands. Login startup launches the supervisor only. A visible window needs a graphical session. A locked desktop can prevent manual interaction. An awake system can continue to run headless profiles.
 
 | Variable | Scope | Default |
 | --- | --- | --- |
 | `BROWSER_HUB_HOME` | Foreground supervisor and clients | `~/.browser-hub` in the current user's home |
 | `BROWSER_HUB_BROWSER` | Supervisor | Prefer Edge on macOS and Windows, Google Chrome on Linux. Set an absolute path to override. |
 | `BROWSER_HUB_DAILY_KEY` | Supervisor | Optional override for the saved pairing. Unpaired by default. |
+| `BROWSER_HUB_MCP` | Optional launcher for `bh mcp NAME` | Absolute adapter path, otherwise `bh-mcp` on PATH |
 | `BROWSER_HUB_PLAYWRITER` | MCP adapter | `playwriter` on PATH |
 
 On macOS, pass the browser executable and daily key as environment variables when installing or reinstalling. On Linux, set them in `~/.config/browser-hub/service.env` (one `NAME=value` per line) and run `systemctl --user restart browser-hub`. On Windows set persistent user environment variables and sign out and back in before testing the scheduled task. Keep the default data root for the supplied installers.
 
 ## Optional Playwriter adapter
 
-Install [Playwriter](https://github.com/remorses/playwriter) separately. The tested CLI version is `0.17.0`. For example, use `npm install -g playwriter@0.17.0` with Node.js 22.23 or newer. The adapter invokes the local executable over stdio. Start the named browser before starting your MCP client.
+Install [the separate adapter and Playwriter CLI](INSTALL.md#4-optional-mcp-adapter) only when a client needs MCP. For native CDP skip both. The adapter launches Playwriter over stdio. Start the named browser before starting your client. Configure only the selected client and keep its other entries.
 
 ```json
 {
   "mcpServers": {
     "browser-hub": {
-      "command": "/absolute/path/to/bh",
-      "args": ["mcp", "agent"],
+      "command": "/absolute/path/to/bh-mcp",
+      "args": ["agent"],
       "env": { "BROWSER_HUB_PLAYWRITER": "/absolute/path/to/playwriter" }
     }
   }
 }
 ```
 
-Use `browser_status` to check the binding. `browser_execute` accepts Playwriter code, for example `state.page = await context.newPage(); console.log(await state.page.title())`. Variables in `state` last for that MCP connection. Reconnect after a mode change. Only give trusted clients this tool. It executes JavaScript with browser access.
+Existing `bh mcp NAME` configurations can use the separately installed adapter through PATH or `BROWSER_HUB_MCP`. The launcher never downloads an adapter. Use `browser_status` to check the binding. `browser_execute` accepts Playwriter code, for example `state.page = await context.newPage(); console.log(await state.page.title())`. Variables in `state` last for that MCP connection. Reconnect after a mode change. Only give trusted clients this tool. It executes JavaScript with browser access.
 
-### Pair a daily browser
+## Pair a daily browser
 
-1. Review and install the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. Start the local relay with `playwriter serve --host 127.0.0.1` if it is not running.
-2. Enable the extension on a page you want to share. Run `bh extensions` and identify the intended `StableKey`. If uncertain, disconnect other instances before pairing.
+1. Install the Playwriter CLI and review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required. Start the local relay with `playwriter serve --host 127.0.0.1` if it is not running. Open the pairing dialog before sharing a page.
+2. Enable the extension on a page you want to share. Run `bh extensions` and identify the intended `StableKey`. Compare the newly shared count, local label and key suffix. Avoid guessing by position.
 3. Select the intended extension in `bh ui` or run `bh pair STABLE_KEY`. The selection is stored in the service data directory as `daily.key`. An explicit `BROWSER_HUB_DAILY_KEY` overrides the saved selection and disables pairing changes until removed.
-4. Run `bh cdp daily` for the extension-backed URL or set the MCP arguments to `["mcp", "daily"]`. The extension supports a subset of native CDP. The browser may display its debugging indicator.
+4. Run `bh cdp daily` for the extension-backed URL or set the standalone adapter arguments to `["daily"]`. The extension supports a subset of native CDP. The browser may display its debugging indicator.
 
 Run `bh unpair` to forget a saved selection. Disconnect the extension to end existing access. See [Security](SECURITY.md) before granting access. Browser Hub does not use ChatGPT's private extension or copy user profiles.
 
 ## Development and license
 
-Run `make check` for the build, vet and race tests. See [the test guide](CONTRIBUTING.md) for real-browser checks. Browser Hub is [MIT licensed](LICENSE). See [dependency notes](docs/dependencies.md) and [third-party license texts](THIRD_PARTY_LICENSES.txt).
+Run `make check` for the core build, vet and race tests. Optional integrations have a separate workflow. See [the test guide](CONTRIBUTING.md) for real-browser checks. Browser Hub is [MIT licensed](LICENSE). See [dependency notes](docs/dependencies.md) and [third-party license texts](THIRD_PARTY_LICENSES.txt).

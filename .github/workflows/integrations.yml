@@ -1,0 +1,42 @@
+name: Optional integrations
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+      - name: Verify the separate MCP adapter
+        shell: bash
+        run: |
+          go -C mcp mod verify
+          go -C mcp vet ./...
+          go -C mcp test ./...
+          go -C mcp build -o ../bin/ ./cmd/bh-mcp
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            scripts/notices.sh mcp
+            git diff --exit-code -- mcp/THIRD_PARTY_LICENSES.txt
+          fi
+      - name: Test the standalone Skill with an isolated supervisor
+        if: success() || failure()
+        env:
+          BH_SKILL_TEST: '1'
+        shell: bash
+        run: |
+          go build -o bin/ ./cmd/bh
+          go test -count=1 -v -run TestAgentSkill ./cmd/bh

@@ -14,23 +14,24 @@ case "$target" in
  *) exit 2 ;;
 esac
 base="browser-hub-v$version-$os-$arch"
-dir="bin/package/$base"
+mkdir -p bin/package
+stage=$(mktemp -d "$PWD/bin/package/build.XXXXXXXX")
+dir="$stage/$base"
 mkdir -p "$dir/bin" "$dir/scripts" "$dir/docs" dist
 CGO_ENABLED=0 GOOS="$target" GOARCH="$arch" go build -trimpath -buildvcs=true -ldflags="-s -w" -o "$dir/bin/$binary" ./cmd/bh
 go version -m "$dir/bin/$binary" | grep -F "GOOS=$target"
 go version -m "$dir/bin/$binary" | grep -F "GOARCH=$arch"
 cp "scripts/$installer" "$dir/scripts/"
-cp LICENSE THIRD_PARTY_LICENSES.txt README*.md SECURITY.md CONTRIBUTING.md "$dir/"
+cp LICENSE THIRD_PARTY_LICENSES.txt README*.md INSTALL*.md SECURITY.md CONTRIBUTING.md "$dir/"
 cp docs/* "$dir/docs/"
-mkdir -p "$dir/skills"
-cp -R skills/browser-hub "$dir/skills/"
 goroot=$(go env GOROOT)
 license="$goroot/LICENSE"
 if [[ ! -f "$license" ]]; then license="$goroot/../LICENSE"; fi
 grep -qi 'The Go Authors' "$license"
 cp "$license" "$dir/GO_LICENSE.txt"
 if [[ $target == windows ]]; then
- (cd bin/package && zip -qr "../../dist/$base.zip" "$base")
+ (cd "$stage" && zip -qr "$base.zip" "$base")
+ mv "$stage/$base.zip" "dist/$base.zip"
 else
- tar -czf "dist/$base.tar.gz" -C bin/package "$base"
+ tar -czf "dist/$base.tar.gz" -C "$stage" "$base"
 fi

@@ -1,0 +1,89 @@
+# Install Browser Hub by component
+
+[中文安装指南](INSTALL.zh-CN.md) · [Usage](README.md) · [Security](SECURITY.md)
+
+This guide is for agents and people. If installing manually, follow only the sections you choose.
+
+## Ask before changing the machine
+
+1. Check the OS, CPU, desktop session, user service manager and available Chromium-family browsers. Inspect existing installations of Browser Hub, the Skill, MCP adapter and Playwriter. Identify the correct executable before running `bh version` and `bh list`. Keep this check read-only. Leave page content and credentials alone.
+2. Summarize what can be reused and the smallest setup for the goal. Ask one plain-language question about any undecided components and wait for the user's reply. Honor explicit choices already made. An unspecified installation request does not select add-ons or login startup.
+3. Explain required dependencies and installation scope before proceeding. Only install selected components. If a dependency or requested scope changes, resolve that choice first. Preserve unselected components and other clients.
+
+Adapt this prompt to the user's language and remove answered parts.
+
+> I found … on this computer. For an isolated browser with native CDP, the core is sufficient. Which components would you like? The core can run temporarily or start at sign-in. You can also choose the Agent Skill, an MCP adapter, or daily browser access. For Skill or MCP, which client and project or user scope should I use?
+
+| Choice | What it adds | Requirements |
+| --- | --- | --- |
+| Core `bh` | Supervisor, CLI, dashboard, persistent managed profiles and native CDP | Edge, Chrome or Chromium to run a managed browser |
+| Start at sign-in | Current user's supervisor starts at login. Browsers launch on demand. | Core and a supported user session |
+| Agent Skill | Instructions for one selected agent | Can be installed alone. Optional diagnostic helper uses Node.js 22+. |
+| MCP | Profile-bound stdio tools for a selected client | Running core, separate `bh-mcp` and Playwriter CLI. Managed profiles need no extension. |
+| Daily browser | A subset of CDP via explicitly shared tabs | Core, Playwriter CLI, browser extension and pairing. Skill and MCP are optional. |
+
+## 1. Obtain the core
+
+Skip to section 3 for a Skill-only request. Reuse a working installation. For a new installation, choose one source.
+
+- **Release.** Use [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). Select `browser-hub-vX.Y.Z-OS-ARCH` using `macos`, `linux` or `windows` and `amd64` (Intel/AMD x64) or `arm64` (Apple silicon or ARM64). Windows uses ZIP, Unix uses tar.gz. Compare the exact filename and SHA-256 with the same release's SHA256SUMS using `shasum -a 256`, `sha256sum` or PowerShell `Get-FileHash -Algorithm SHA256`. Stop on mismatch. Extract and enter the directory containing bin and scripts. No Go toolchain is needed.
+- **Source.** Before the first release, if no matching archive exists, or when requested, reuse the correct checkout or run `git clone https://github.com/CaiJingLong/browser-hub.git` and enter `browser-hub`. Preserve local changes and record the revision. Inspect the installer. With Go 1.26+ run `go test ./...`, then `go build -trimpath -o bin/bh ./cmd/bh` on Unix or `go build -trimpath -o bin/bh.exe ./cmd/bh` on Windows.
+
+Check `./bin/bh version` or `.\bin\bh.exe version`. A source version or CI build does not imply a published release. The core archive excludes the Skill, MCP adapter, browser and Playwriter.
+
+## 2. Start and verify the core
+
+For a temporary setup, run `./bin/bh serve` or `.\bin\bh.exe serve` in a dedicated terminal and issue commands from a second one. This also works without a service manager. Save work before stopping with `bh shutdown`.
+
+For requested login startup, use the current desktop account. Save work before stopping an existing foreground supervisor. From the package or repository root run the matching command.
+
+| Platform | Install and start | Installed command |
+| --- | --- | --- |
+| macOS LaunchAgent | `scripts/launchagent.sh install` | `~/.local/bin/bh` |
+| Linux systemd user unit | `scripts/systemd.sh install` | `~/.local/bin/bh` |
+| Windows PowerShell logon task | `.\scripts\task.ps1 install` | `& "$env:LOCALAPPDATA\BrowserHub\bh.exe"` |
+
+Use the full path when `bh` is absent from PATH. Keep the installer. Replace `install` with `status` to verify login startup.
+
+- Run `bh list`. An empty array confirms the service is reachable. Stop here for a service-only request.
+- For a requested isolated browser, use `bh start agent`, `bh status agent` and `bh cdp agent`. Check mode and PID. Verify that the managed HTTP base's `/json/version` reports the same WebSocket URL. Rediscover after restarts. Test persistence only in a disposable instance using a local page and harmless marker.
+- Run `bh ui` to open the dashboard on request. The default loopback port is 19989. Do not paste the private link into chat or logs.
+
+## 3. Optional Agent Skill
+
+Use the target agent's installer with [skills/browser-hub](https://github.com/CaiJingLong/browser-hub/tree/main/skills/browser-hub). Alternatively, the following command installs just the Skill for the current user's Codex.
+
+```sh
+npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex -y
+```
+
+For project scope omit `-g` and run in the target project. Use the corresponding agent ID for another client. Check discovery of `$browser-hub` in a new session. A Skill-only install ends here.
+
+## 4. Optional MCP adapter
+
+From the matching **source checkout** use Go 1.26+ and run `go -C mcp install ./cmd/bh-mcp`. The executable goes to `go env GOBIN`, typically the first GOPATH entry's bin directory when unset. On Windows the filename is `bh-mcp.exe`. Verify `bh-mcp --version`.
+
+Reuse Playwriter or install it in the agreed scope. The tested combination uses Node.js 22.23+ and `npm install -g playwriter@0.17.0`. Preserve existing client entries. Use [the MCP example](README.md#optional-playwriter-adapter) with absolute paths. Start the desired profile and call `browser_status` from the chosen MCP client to verify the binding. Avoid executing page code during setup.
+
+## 5. Optional daily browser
+
+Reuse the Playwriter CLI from section 4 or install just that CLI. This route does not require bh-mcp. Review [extension permissions](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) with the user. The extension can access debugger and website data. Obtain consent for the intended browser and pages. If necessary start `playwriter serve --host 127.0.0.1`.
+
+Open the pairing dialog. Share an intended ordinary page using its extension icon. Check the increased target count, labels and key suffix. Never share the dashboard or guess by position. Pair the confirmed instance in the UI or with `bh extensions` and `bh pair STABLE_KEY`. Verify `bh status daily` and the shared-target count separately.
+
+## 6. Handoff and maintenance
+
+Report selections, reused and skipped components, versions, paths, startup status, completed checks and any unresolved steps. `bh update` only checks versions. For a requested upgrade verify the new archive, preserve service environment overrides, save work and run the new installer. Restore previously needed profiles and reconnect clients.
+
+For removal, replace `install` with `uninstall` in section 2. Data remains under `~/.browser-hub`. Remove a Skill through the selected agent. Remove MCP client entries and its binary separately. Playwriter may still be in use by the daily route. `bh unpair` forgets the saved choice. Disconnect the extension to end existing access. Leave user profiles intact.
+## Troubleshooting
+
+| Symptom | Check first |
+| --- | --- |
+| `bh list` cannot reach the service | Check the user session, foreground process or login service, and matching `BROWSER_HUB_HOME` values. |
+| Dashboard unavailable | Run `bh ui` for fresh authorization. Check a reported port owner's PID before acting. The CLI can still work after a failed dashboard bind. |
+| Browser fails to launch | Check the browser executable, display session and profile owner. Leave live lock files intact. |
+| MCP adapter missing | Verify the user selected MCP, check `bh-mcp --version`, and set absolute executable paths. Older launcher configurations need the separate adapter. |
+| Daily browser ready but empty | Check the selected extension and the shared-target count separately. |
+
+Dashboard port 19989 is configurable. The Playwriter relay uses 19988. Managed browser CDP ports are ephemeral. Each has a different role.

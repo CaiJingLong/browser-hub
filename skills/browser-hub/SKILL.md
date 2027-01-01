@@ -9,7 +9,8 @@ Manage the user's local Browser Hub installation in their language. Run the requ
 
 ## Start here
 
-- For installation, repair, upgrades, login startup or removal, read [installation and lifecycle](references/install.md). On a fresh setup, use a persistent headless profile named `agent` unless the user requests another. A request to install the skill alone stops after installing the skill.
+- For installation, repair, upgrades, login startup or removal, read [installation and lifecycle](references/install.md). Start with read-only checks. Before installation, explain what is present and ask in one ordinary message which components, client scope and startup mode the user wants. Wait for their reply where choices are unresolved. Honor explicit selections. Selecting the Skill alone never authorizes installing the service, MCP or browser extensions.
+- Only start a profile if requested. Use `agent` in headless mode for an unspecified isolated browser. Never treat a general service installation as consent to pair a daily browser. Keep unselected components unchanged.
 - For existing installations, check `bh version` and `bh list`. Use the installed absolute path if PATH lacks it. With Node.js 22+, run `node "<skill-dir>/scripts/manage.mjs" doctor` for a local, read-only inventory that omits endpoints, extension identifiers and private links. Set `BH_BIN` to the absolute executable path for a custom installation.
 - Distinguish a missing executable, an unreachable service, and a stopped profile. An empty list means the service is reachable. A healthy installation needs no reinstall. Do not start browsers for a status-only request.
 - Use [connections and settings](references/operations.md) for the dashboard, daily browser, Playwriter, MCP, settings or diagnostics.

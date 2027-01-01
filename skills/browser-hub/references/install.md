@@ -1,5 +1,17 @@
 # Installation and lifecycle
 
+See the [upstream install guide](https://github.com/CaiJingLong/browser-hub/blob/main/INSTALL.md). The instructions below also work from a standalone Skill directory.
+
+## Decide scope before writing
+
+Do a read-only inventory first. Ask once in the user's language and wait for unresolved choices. For example, “I found … on this machine. The core is enough for native CDP. Which parts do you want? I can run the core temporarily or enable login startup. The Skill, MCP adapter and daily browser access are optional. Which client and scope should I configure?” Omit answered questions. Only install what was selected. Explain missing dependencies and their scope before installing them.
+
+- Skill only — confirm the intended agent can find this Skill. Stop without changing services.
+- Core — obtain the application below. Start a browser only when requested.
+- MCP — reuse a running core. Install the separate adapter and Playwriter CLI per [connections](operations.md). Installing a managed-profile adapter does not require the browser extension.
+- Daily browser — reuse a running core, Playwriter CLI and the approved extension. No MCP adapter required.
+- For a missing dependency, confirm the added scope. Keep unrelated clients and installations intact.
+
 ## Find the current state
 
 Use the desktop user's account. Determine OS, native CPU architecture, user session and available Edge, Chromium or Chrome executable. On Linux check that the user service manager is reachable. For a custom browser use an absolute `BROWSER_HUB_BROWSER` in the service environment. Confirm the executable is Browser Hub with `bh version`. Avoid replacing another program called bh.
@@ -16,7 +28,7 @@ The upstream is [CaiJingLong/browser-hub](https://github.com/CaiJingLong/browser
 
 ## Install and verify
 
-For a persistent setup recommend startup at sign-in and install it when requested or authorized. Run the matching command at the package root. Use `status` or `uninstall` in place of `install` for those operations.
+Recommend login startup for persistent use. Run the login installer only when the user chooses it. Run the matching command at the package root. Use `status` or `uninstall` in place of `install` for those operations.
 
 | Platform | Install | Executable | Existing service |
 | --- | --- | --- | --- |

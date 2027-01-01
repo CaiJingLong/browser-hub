@@ -53,11 +53,13 @@ jobs:
               if [[ "$os" == windows ]]; then
                 unzip -tq "$base.zip"
                 unzip -Z1 "$base.zip" | grep -Fx "$base/bin/bh.exe"
-                unzip -Z1 "$base.zip" | grep -Fx "$base/skills/browser-hub/SKILL.md"
+                unzip -Z1 "$base.zip" > "$RUNNER_TEMP/contents"
               else
                 tar tzf "$base.tar.gz" | grep -Fx "$base/bin/bh"
-                tar tzf "$base.tar.gz" | grep -Fx "$base/skills/browser-hub/SKILL.md"
+                tar tzf "$base.tar.gz" > "$RUNNER_TEMP/contents"
               fi
+              grep -Fx "$base/INSTALL.md" "$RUNNER_TEMP/contents"
+              if grep -E '/(skills|mcp)/|/bh-mcp(\.exe)?$' "$RUNNER_TEMP/contents"; then exit 1; fi
             done
           done
           sha256sum *.zip *.tar.gz > SHA256SUMS
