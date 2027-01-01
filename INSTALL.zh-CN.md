@@ -31,6 +31,29 @@
 
 验证 `./bin/bh version` 或 `.\bin\bh.exe version`。正式版发布之前，源码版本号和 CI 构建不代表已发布。核心包不含 Skill、MCP 适配器、浏览器或 Playwriter。
 
+### macOS 下载与可选自定义签名打包器
+
+Browser Hub 保持纯 CLI 与后台服务形态（无发布 macOS `.app` 的计划）。CI 构建的 macOS 发布包仅带 `adhoc` 临时签名且未经过 Apple 公证：建议优先在终端使用 `curl -L` 下载并核对 `SHA256SUMS`；若通过浏览器下载后首次运行被 Gatekeeper 拦截，请在核对完 SHA-256 后于「系统设置 → 隐私与安全性」中放行。
+
+如果用户希望在 macOS 上使用**自己的代码签名证书**（例如本机创建的个人自签代码签名证书）构建并固定 `bh` 的签名身份，Agent 应先只读列出可用证书并由用户明确指定（绝不自动挑选证书，也不要将公司所属证书用于个人项目）：
+
+```sh
+security find-identity -v -p codesigning
+```
+
+- **使用内置打包器从源码生成带个人签名的 macOS 发布包**（Intel 芯片将 `arm64` 换为 `amd64`）：
+
+  ```sh
+  BROWSER_HUB_CODESIGN_ID="<你的签名证书名称>" bash scripts/package.sh darwin arm64
+  ```
+
+  脚本会在本地编译，使用固定标识 `io.github.caijinglong.browser-hub` 签名并执行 `codesign --verify --strict` 校验，产物输出到 `dist/browser-hub-vX.Y.Z-macos-arm64.tar.gz`。
+- **在安装 LaunchAgent 时直接签名**：
+
+  ```sh
+  BROWSER_HUB_CODESIGN_ID="<你的签名证书名称>" scripts/launchagent.sh install
+  ```
+
 ## 2. 启动核心并验收
 
 **临时运行**时，在当前目录执行 `./bin/bh serve` 或 `.\bin\bh.exe serve`，另开终端操作。保留原进程。结束前确认其他任务已保存，再用 `bh shutdown`。不支持用户服务管理器的环境可选此方式。

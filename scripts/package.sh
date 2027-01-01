@@ -21,6 +21,11 @@ mkdir -p "$dir/bin" "$dir/scripts" "$dir/docs" dist
 CGO_ENABLED=0 GOOS="$target" GOARCH="$arch" go build -trimpath -buildvcs=true -ldflags="-s -w" -o "$dir/bin/$binary" ./cmd/bh
 go version -m "$dir/bin/$binary" | grep -F "GOOS=$target"
 go version -m "$dir/bin/$binary" | grep -F "GOARCH=$arch"
+if [[ "$target" == darwin && -n "${BROWSER_HUB_CODESIGN_ID:-}" ]]; then
+ [[ $(uname -s) == Darwin ]] || { echo "BROWSER_HUB_CODESIGN_ID requires macOS" >&2; exit 1; }
+ codesign --force --sign "$BROWSER_HUB_CODESIGN_ID" --identifier io.github.caijinglong.browser-hub "$dir/bin/$binary"
+ codesign --verify --strict "$dir/bin/$binary"
+fi
 cp "scripts/$installer" "$dir/scripts/"
 cp LICENSE THIRD_PARTY_LICENSES.txt README*.md INSTALL*.md SECURITY.md CONTRIBUTING.md "$dir/"
 cp docs/* "$dir/docs/"

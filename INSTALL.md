@@ -31,6 +31,29 @@ Skip to section 3 for a Skill-only request. Reuse a working installation. For a 
 
 Check `./bin/bh version` or `.\bin\bh.exe version`. A source version or CI build does not imply a published release. The core archive excludes the Skill, MCP adapter, browser and Playwriter.
 
+### macOS downloads and optional self-signing packager
+
+Browser Hub ships as a pure CLI and background supervisor (no macOS `.app` bundle is planned). CI-built macOS release archives are ad-hoc signed without Apple notarization. Prefer downloading releases from a terminal (`curl -L`) and verifying `SHA256SUMS`; if a browser-downloaded binary is blocked by Gatekeeper, allow it in **System Settings → Privacy & Security** after verifying its SHA-256.
+
+If a macOS user wants a binary signed with **their own** code-signing certificate (for example a personal self-signed certificate, to keep a stable signing identity across local upgrades), an agent can inspect available identities and wait for the user to choose one explicitly (never auto-select a certificate or use an employer-owned certificate for a personal project):
+
+```sh
+security find-identity -v -p codesigning
+```
+
+- **Package a locally signed macOS archive from a source checkout** (replace `arm64` with `amd64` on Intel):
+
+  ```sh
+  BROWSER_HUB_CODESIGN_ID="<your-signing-identity>" bash scripts/package.sh darwin arm64
+  ```
+
+  This builds, signs with identifier `io.github.caijinglong.browser-hub`, verifies with `codesign --verify --strict`, and outputs `dist/browser-hub-vX.Y.Z-macos-arm64.tar.gz`.
+- **Sign during LaunchAgent installation** (works from either a source checkout or an extracted archive):
+
+  ```sh
+  BROWSER_HUB_CODESIGN_ID="<your-signing-identity>" scripts/launchagent.sh install
+  ```
+
 ## 2. Start and verify the core
 
 For a temporary setup, run `./bin/bh serve` or `.\bin\bh.exe serve` in a dedicated terminal and issue commands from a second one. This also works without a service manager. Save work before stopping with `bh shutdown`.
