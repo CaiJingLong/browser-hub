@@ -11,6 +11,8 @@
 <header><div class="wrap bar">
   <svg class="logo" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#4e48d9"/><g fill="none" stroke="white" stroke-width="2"><rect x="7" y="8" width="20" height="17" rx="3"/><path d="M7 14h20M11 11h2m2 0h2M14 19h6"/></g></svg>
   <strong>Browser Hub</strong><span class="spacer"></span><span class="badge" id="health" role="status">连接中</span>
+  <button id="help" aria-label="使用帮助" title="使用帮助">?</button>
+  <button id="settings" class="plain" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>设置</button>
   <button id="refresh" class="plain" title="刷新状态"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>刷新</button>
 </div></header>
 <main class="wrap">
@@ -24,12 +26,60 @@
     <div class="bar heading"><h2>日常浏览器</h2><span class="spacer"></span><span id="relay"></span></div>
     <div id="daily"></div>
   </section>
-  <footer class="bar"><span>仅限本机 · 127.0.0.1</span><span class="spacer"></span><span id="time"></span></footer>
+  <footer class="bar"><span id="address"></span><span id="time"></span><span class="spacer"></span>
+    <div class="bar links"><a href="https://github.com/CaiJingLong/browser-hub" target="_blank" rel="noreferrer">GitHub ↗</a>
+    <span id="version"></span><button class="plain" id="update" disabled>检查更新</button></div>
+  </footer>
 </main>
+<dialog id="guide">
+  <h2>如何使用 Browser Hub</h2>
+  <h3>1. 安装并启动</h3>
+  <p>下载与系统、处理器匹配的<a href="https://github.com/CaiJingLong/browser-hub/releases" target="_blank" rel="noreferrer">版本包</a>，解压后在根目录运行对应命令，启用登录自启。也可按<a href="https://github.com/CaiJingLong/browser-hub/blob/main/README.zh-CN.md" target="_blank" rel="noreferrer">中文指南</a>从源码编译。</p>
+  <pre>macOS    scripts/launchagent.sh install
+Linux    scripts/systemd.sh install
+Windows  .\scripts\task.ps1 install</pre>
+  <h3>2. 连接独立浏览器</h3>
+  <p>点击「新建实例」并命名，例如 agent。复制 CDP 地址交给可信客户端。切换显示模式会重启浏览器，请先保存工作，再获取新地址。</p>
+  <pre>bh ui           打开管理页
+bh start agent  启动独立实例
+bh cdp agent    获取 CDP 地址
+bh mcp agent    通过 Playwriter 启动 MCP</pre>
+  <h3>3. 连接日常浏览器</h3>
+  <p>安装 Playwriter 扩展与命令行工具，运行 <code>playwriter serve --host 127.0.0.1</code>。打开配对窗口后，在要共享的普通网页上点扩展图标，查看哪一行共享数量增加。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
+  <div class="actions"><button class="cancel primary">知道了</button></div>
+</dialog>
+<dialog id="updates">
+  <h2>版本更新</h2><p id="updateStatus" role="status"></p>
+  <p>检查不会修改本机文件。升级前保存浏览器中的工作，下载并解压新版本后重新运行安装脚本，保留本地配置。</p>
+  <div class="actions"><a target="_blank" rel="noreferrer" id="releaseLink" href="https://github.com/CaiJingLong/browser-hub/releases">查看版本 ↗</a><button class="cancel">关闭</button></div>
+</dialog>
+<dialog id="options">
+  <form id="preferences">
+    <h2>设置</h2>
+    <fieldset>
+      <legend>管理页面</legend>
+      <label for="port">本机端口</label>
+      <input id="port" type="number" min="1024" max="65535" required>
+      <small id="preview"></small>
+      <label for="refreshRate">状态自动刷新</label>
+      <select id="refreshRate">
+        <option value="0">仅手动刷新</option><option value="5">每 5 秒</option><option value="10">每 10 秒</option><option value="30">每 30 秒</option><option value="60">每分钟</option>
+      </select>
+    </fieldset>
+    <fieldset>
+      <legend>独立浏览器</legend>
+      <label for="startMode">新建实例的默认模式</label>
+      <select id="startMode"><option value="headless">无头模式</option><option value="headed">有头模式</option></select>
+      <small>仅影响管理页面中新建的实例。</small>
+    </fieldset>
+    <div id="settingsError" role="alert" hidden></div>
+    <div class="actions"><button type="button" class="cancel">取消</button><button id="save" class="primary">保存</button></div>
+  </form>
+</dialog>
 <dialog id="new">
   <form id="create">
     <h2>新建独立实例</h2>
-    <p>以无头模式启动，浏览器数据保存在独立目录中。</p>
+    <p id="newMode"></p>
     <label for="name">实例名称</label>
     <input required id="name" placeholder="例如 research" maxlength="40" pattern="[a-z][a-z0-9_\-]{0,39}" autocomplete="off" autofocus>
     <small>以小写字母开头，可含数字、下划线和连字符。保留名称 daily 不可用。</small>
@@ -38,10 +88,19 @@
 </dialog>
 <dialog id="pairing">
   <h2>配对日常浏览器</h2>
-  <p>在日常浏览器中<a href="https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe" target="_blank" rel="noopener noreferrer">安装 Playwriter 扩展</a>，在要共享的网页点击扩展图标。仅选择你确认过的实例。</p>
   <p id="hint"></p>
   <div id="candidates"></div>
-  <div class="actions"><button class="cancel">关闭</button><button id="rescan" class="primary">重新检测</button></div>
+  <div class="actions"><a href="https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe" target="_blank" rel="noopener noreferrer">安装扩展</a><span class="spacer"></span><button class="cancel">关闭</button><button id="rescan">重新检测</button></div>
+</dialog>
+<dialog id="labelDialog">
+  <form id="labelForm">
+    <h2>备注浏览器</h2><p id="identity"></p>
+    <label for="label">本机名称</label>
+    <input id="label" maxlength="32" placeholder="例如 日常 Edge，留空清除备注" autocomplete="off" autofocus>
+    <label class="bar"><input type="checkbox" id="pin">置顶显示</label>
+    <small>仅影响本机显示，不会自动配对或共享网页。</small>
+    <div class="actions"><button type="button" class="cancel">取消</button><button class="primary">保存</button></div>
+  </form>
 </dialog>
 <dialog id="confirm">
   <h2 id="question"></h2><p id="detail"></p>

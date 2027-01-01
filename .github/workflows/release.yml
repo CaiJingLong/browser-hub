@@ -1,0 +1,98 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the version in internal/version/VERSION from main
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  verify:
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: browser-hub-*
+          merge-multiple: true
+          path: dist
+      - name: Verify version, archive contents and checksums
+        id: verify
+        run: |
+          set -euo pipefail
+          tag="v$(cat internal/version/VERSION)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+          else
+            test "$GITHUB_REF" = refs/heads/main
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          cd dist
+          test "$(find . -type f | wc -l)" -eq 6
+          for arch in amd64 arm64; do
+            for os in linux macos windows; do
+              base="browser-hub-$tag-$os-$arch"
+              if [[ "$os" == windows ]]; then
+                unzip -tq "$base.zip"
+                unzip -Z1 "$base.zip" | grep -Fx "$base/bin/bh.exe"
+              else
+                tar tzf "$base.tar.gz" | grep -Fx "$base/bin/bh"
+              fi
+            done
+          done
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          echo "Verified $tag for Linux, macOS and Windows on amd64 and arm64." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release-checksums
+          path: dist/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' || inputs.publish
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          merge-multiple: true
+          path: dist
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS
+          extra=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            extra+=(--verify-tag)
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists. Refusing to publish a different build."
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${extra[@]}" \
+            --title "Browser Hub $TAG" --generate-notes *.tar.gz *.zip SHA256SUMS

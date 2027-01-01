@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -98,6 +99,15 @@ func TestControl(t *testing.T) {
 	}
 	if _, err = Call(ctx, home, "stop", "daily"); err == nil {
 		t.Fatal("stopped daily")
+	}
+	m.mu.Lock()
+	panelListener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err == nil {
+		m.servePanel(panelListener)
+	}
+	m.mu.Unlock()
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err = PanelURL(ctx, home); err != nil {
 		t.Fatal(err)

@@ -29,3 +29,9 @@ BH_TEST_EXTENSION_KEY='your-test-key' go test -count=1 -v ./cmd/bh -run TestPair
 ```
 
 The extension check opens an MCP session and checks that the page creation API is present. It does not read tab contents. Do not use your primary browser for this check.
+
+## Packaging and release
+
+The version in `internal/version/VERSION` is shared by the CLI, MCP adapter, dashboard and packaging jobs. Start with 0.0.1. Update this file before tagging a new stable version. CI cross-compiles amd64 and arm64 binaries for Linux, macOS and Windows on Ubuntu. To test an archive locally run `bash scripts/package.sh linux amd64`.
+
+Run **Release** on main with **publish** unchecked for a dry run. It runs CI, checks all six archives and uploads SHA256SUMS. To publish, push the matching tag (for example `v0.0.1`) or run the workflow on main with **publish** checked. Only the publish job receives write access. Packages are unsigned.

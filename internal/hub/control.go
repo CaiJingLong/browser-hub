@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -52,6 +53,11 @@ func (m *Manager) Serve(ctx context.Context) error {
 	ctx, cancelServe := context.WithCancel(ctx)
 	defer cancelServe()
 	defer m.Close()
+	if m.Dashboard {
+		if _, err := m.openPanel(); err != nil {
+			fmt.Fprintln(os.Stderr, "dashboard unavailable:", err)
+		}
+	}
 	stop := context.AfterFunc(ctx, func() { _ = ln.Close() })
 	defer stop()
 	for {

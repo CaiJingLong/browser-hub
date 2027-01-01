@@ -2,50 +2,24 @@ package hub
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
 	"embed"
 	"encoding/json"
-	"errors"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"time"
+
+	"github.com/CaiJingLong/browser-hub/internal/version"
 )
 
 //go:embed web
 var web embed.FS
 
-// Each request over the private control socket replaces the previous dashboard.
-func (m *Manager) openPanel() (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.closed {
-		return "", errors.New("daemon stopping")
-	}
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return "", err
-	}
-	host := ln.Addr().String()
-	token := rand.Text()
-	server := &http.Server{Handler: m.panelHandler(host, token), ReadTimeout: 5 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
-	if m.panel != nil {
-		_ = m.panel.Close()
-	}
-	m.panel = server
-	go func() {
-		expiry := time.AfterFunc(8*time.Hour, func() { _ = server.Close() })
-		defer expiry.Stop()
-		_ = server.Serve(ln)
-	}()
-	return "http://" + host + "/#" + token, nil
-}
-
 type panelState struct {
+	Version string
+	preferences
 	Profiles       []Profile
 	Candidates     []Extension
 	Daily          *Profile
@@ -55,6 +29,7 @@ type panelState struct {
 
 func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	var s panelState
+	s.Version = version.Current
 	profiles, err := m.Do(ctx, "list", "")
 	if err != nil {
 		return s, err
@@ -78,6 +53,12 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	m.pairMu.Lock()
 	defer m.pairMu.Unlock()
 	s.Managed = m.DailyKey != ""
+	m.prefsMu.Lock()
+	s.preferences, err = m.preferences()
+	m.prefsMu.Unlock()
+	if err != nil {
+		return s, err
+	}
 	s.Key, err = m.pairKey()
 	if err != nil {
 		return s, err
@@ -96,7 +77,8 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	return s, nil
 }
 
-func (m *Manager) panelHandler(host, token string) http.Handler {
+func (m *Manager) panelHandler(panel *dashboard) http.Handler {
+	host := panel.host
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -130,11 +112,16 @@ func (m *Manager) panelHandler(host, token string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+		if r.Header.Get("Origin") != "http://"+host || r.Header.Get("Content-Type") != "application/json" || !panel.authorized(r.Header.Get("Authorization")) {
 			http.Error(w, "forbidden", 403)
 			return
 		}
-		var q request
+		var q struct {
+			request
+			Settings
+			Label string
+			Pin   bool
+		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&q) != nil || dec.Decode(new(any)) != io.EOF {
@@ -145,6 +132,31 @@ func (m *Manager) panelHandler(host, token string) http.Handler {
 		defer cancel()
 		switch q.Op {
 		case "state":
+		case "update":
+			result, err := version.Check(ctx)
+			if err != nil {
+				http.Error(w, "无法检查更新，请检查 GitHub 连接。", 502)
+				return
+			}
+			h.Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(result)
+			return
+		case "settings":
+			link, err := m.updateSettings(panel, q.Settings)
+			if err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+			if link != "" {
+				h.Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]string{"Redirect": link})
+				return
+			}
+		case "label":
+			if err := m.labelBrowser(q.Name, q.Label, q.Pin); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
 		case "start", "stop", "show", "hide", "pair", "unpair":
 			if _, err := m.Do(ctx, q.Op, q.Name); err != nil {
 				http.Error(w, err.Error(), 409)

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -47,17 +48,77 @@ func (m *Manager) setPair(ctx context.Context, op, key string) ([]Profile, error
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.CreateTemp(m.Home, ".pair-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.WriteString(key)
-	if err = errors.Join(err, f.Close()); err != nil {
-		return nil, err
-	}
-	if err = os.Rename(f.Name(), path); err != nil {
+	if err := savePrivate(path, []byte(key)); err != nil {
 		return nil, err
 	}
 	return p, nil
+}
+
+func savePrivate(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".pair-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// Labels are local display hints. They never select or authorize a route.
+type preferences struct {
+	Settings
+	Labels map[string]string
+	Pinned string
+}
+
+func (m *Manager) preferences() (preferences, error) {
+	prefs := preferences{Settings: defaultSettings}
+	data, err := os.ReadFile(filepath.Join(m.Home, "browsers.json"))
+	if err != nil && !os.IsNotExist(err) {
+		return prefs, err
+	}
+	if err == nil {
+		if err := json.Unmarshal(data, &prefs); err != nil {
+			return preferences{}, err
+		}
+	}
+	if prefs.Labels == nil {
+		prefs.Labels = make(map[string]string)
+	}
+	return prefs, nil
+}
+
+func (m *Manager) labelBrowser(key, label string, pin bool) error {
+	label = strings.TrimSpace(label)
+	if key == "" || len(key) > 512 || len([]rune(label)) > 32 || strings.ContainsAny(key+label, "\r\n\x00") {
+		return errors.New("invalid browser label or identifier")
+	}
+	m.prefsMu.Lock()
+	defer m.prefsMu.Unlock()
+	prefs, err := m.preferences()
+	if err != nil {
+		return err
+	}
+	if label == "" {
+		delete(prefs.Labels, key)
+	} else {
+		prefs.Labels[key] = label
+	}
+	if pin {
+		prefs.Pinned = key
+	} else if prefs.Pinned == key {
+		prefs.Pinned = ""
+	}
+	return m.savePreferences(prefs)
+}
+
+func (m *Manager) savePreferences(prefs preferences) error {
+	data, err := json.MarshalIndent(prefs, "", "  ")
+	if err != nil {
+		return err
+	}
+	return savePrivate(filepath.Join(m.Home, "browsers.json"), data)
 }

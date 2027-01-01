@@ -69,7 +69,13 @@ Run `bh ui` after the service starts. The dashboard currently uses Chinese label
 
 ![Browser Hub dashboard showing a managed profile and an unpaired daily browser](docs/dashboard.png)
 
-Use `bh ui --print` to print the private URL instead of opening your default browser. Keep it private. Each invocation replaces the previous link. Links expire after eight hours or when the supervisor stops.
+The supervisor listens at [127.0.0.1:19989](http://127.0.0.1:19989/) by default. Use `bh ui` once to authorize the browser, then bookmark the address without its fragment. Keep the full link from `bh ui --print` private. Each invocation rotates authorization, which expires after eight hours or when the supervisor stops.
+
+Settings persist in `~/.browser-hub/browsers.json`. Change the port, refresh interval or default mode for new dashboard profiles. A successful port change redirects the current page. On a conflict the old listener stays available and the service attempts to identify the occupying process without stopping it. You can label and pin extension instances. A count increase after opening the pairing dialog highlights newly shared targets.
+
+## Packages and updates
+
+Use `bh version` to see the installed version and `bh update` or `bh update --check` to check [GitHub Releases](https://github.com/CaiJingLong/browser-hub/releases). Before the first release, source builds compare their base revision to main when Git is available. Checks never replace the binary or restart the service. Download the matching package, verify SHA256SUMS and extract it. Run the platform installer below from the extracted directory. No Go toolchain is needed for packaged binaries.
 
 ## Run at sign-in
 

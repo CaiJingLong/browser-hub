@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -39,7 +38,9 @@ type Manager struct {
 	running                 map[string]*process
 	browserStderr           *os.File
 	closed                  bool
-	panel                   *http.Server
+	Dashboard               bool
+	panel                   *dashboard
+	prefsMu                 sync.Mutex
 	pairMu                  sync.Mutex
 }
 
@@ -253,7 +254,7 @@ func (m *Manager) Close() {
 	defer m.mu.Unlock()
 	m.closed = true
 	if m.panel != nil {
-		_ = m.panel.Close()
+		_ = m.panel.server.Close()
 	}
 	var wg sync.WaitGroup
 	for _, p := range m.running {

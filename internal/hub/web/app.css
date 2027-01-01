@@ -46,7 +46,31 @@ dialog p{line-height:1.8;overflow-wrap:anywhere}
 a{color:var(--brand)}
 input{display:block;width:100%;border:1px solid #c7cee0;margin:7px 0}
 :focus-visible{outline:3px solid #aba9ff;outline-offset:2px}
-#candidates button{width:100%;justify-content:flex-start;text-align:left;overflow-wrap:anywhere;margin-top:8px}
+#pairing{width:min(490px,94vw)}
+.candidate{display:flex;gap:8px;align-items:center;margin:10px 0;padding:13px 12px;border:1px solid var(--line);border-radius:12px}
+.candidate.pinned{background:#f7f7ff;border-color:#bfbcfa}
+.candidate b,.candidate small{display:block;overflow-wrap:anywhere}
+.candidate small{font-size:12px;margin-top:4px}
+.candidate button{padding:7px 10px;white-space:nowrap}
+.candidate .identity{min-width:0}
+.candidate .plain{color:var(--brand)}
+#pin{width:auto}
+#help{padding:0;width:25px;height:25px;border-radius:50%;color:#505975;font-weight:650}
+footer .bar{gap:14px}
+footer a{text-decoration:none}
+footer a:hover{text-decoration:underline}
+#update{color:var(--brand);padding:4px 0}
+#guide{width:min(550px,92vw);overflow:auto}
+h3{font-size:14px;margin:18px 0 6px}
+pre{background:#f5f7fb;border-radius:9px;padding:12px;white-space:pre-wrap;font:12px/1.8 ui-monospace,monospace;overflow-wrap:anywhere}
+@media(max-width:560px){footer.bar{flex-wrap:wrap}.links{width:100%}header .logo{display:none}header .bar{gap:5px}header .bar button{padding:4px}header .badge{padding:3px 5px;font-size:11px}}
+@media(max-width:360px){header .badge{display:none}}
+fieldset{padding:0;margin:20px 0;border:0;min-width:0}
+legend{font-weight:600;padding:0;width:100%;border-bottom:1px solid var(--line);padding-bottom:7px}
+fieldset label{display:block;color:var(--muted);font-size:13px;margin-top:12px}
+select{display:block;width:100%;font:inherit;background:white;color:inherit;padding:8px 10px;margin:6px 0;border-radius:9px;border:1px solid #c7cee0}
+#settingsError{padding:10px;background:#ffeeef;color:#952131;border-radius:9px;overflow-wrap:anywhere}
+@media(max-width:470px){header .bar{width:96%;gap:3px}.plain svg{display:none}header .logo{width:25px}header strong{font-size:14px}.badge{padding:3px 7px}dialog{padding:18px}.candidate{padding:10px;gap:3px}.candidate button{padding:7px}.candidate small{font-size:11px}footer{flex-wrap:wrap}}
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);padding:11px 19px;color:white;background:#1e2940;border-radius:10px;max-width:90%;overflow-wrap:anywhere}
 #error{background:#ffeeef;color:#952131;border-radius:9px;padding:12px;margin-bottom:16px;overflow-wrap:anywhere}
 @media(max-width:740px){.title{margin-top:25px}h1{font-size:22px}.row,.heading{padding:17px}.row .actions{width:100%;justify-content:flex-start}.row button{padding:8px 10px}header .bar{gap:6px}strong{font-size:16px}.bar .plain{padding:6px}.icon{width:38px;height:38px}.heading{gap:4px}.row{gap:12px}#relay{font-size:12px}}

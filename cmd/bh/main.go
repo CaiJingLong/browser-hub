@@ -14,9 +14,12 @@ import (
 
 	"github.com/CaiJingLong/browser-hub/internal/bridge"
 	"github.com/CaiJingLong/browser-hub/internal/hub"
+	"github.com/CaiJingLong/browser-hub/internal/version"
 )
 
 const usage = `bh serve                       start the per-user supervisor
+bh version                     print installed version
+bh update [--check]            check GitHub for a new version without installing
 bh ui [--print]                open the local dashboard or print its private link
 bh pair STABLE_KEY             pair a ready Playwriter extension
 bh unpair                      forget the saved daily route
@@ -50,6 +53,32 @@ func run(ctx context.Context, args []string) error {
 	op := args[0]
 	name := ""
 	switch op {
+	case "version", "--version":
+		fmt.Println("Browser Hub v" + version.Current)
+		return nil
+	case "update":
+		if len(args) > 2 || len(args) == 2 && args[1] != "--check" {
+			return errors.New(usage)
+		}
+		r, err := version.Check(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Println("Browser Hub v" + r.Current)
+		switch r.Status {
+		case "available":
+			fmt.Println("Update available: v" + r.Latest)
+		case "current":
+			fmt.Println("Up to date. Latest release: v" + r.Latest)
+		case "source-current":
+			fmt.Println("No release yet. Built from current main: " + r.Latest)
+		case "source-different":
+			fmt.Println("No release yet. GitHub main differs from this build: " + r.Latest)
+		default:
+			fmt.Println("No release published yet.")
+		}
+		fmt.Println(r.URL)
+		return nil
 	case "ui":
 		if len(args) > 2 || len(args) == 2 && args[1] != "--print" {
 			return errors.New(usage)
@@ -89,7 +118,7 @@ func run(ctx context.Context, args []string) error {
 			return json.NewEncoder(os.Stdout).Encode(items)
 		}
 		if op == "serve" {
-			m := hub.Manager{Home: home, Browser: os.Getenv("BROWSER_HUB_BROWSER"), DailyKey: os.Getenv("BROWSER_HUB_DAILY_KEY")}
+			m := hub.Manager{Home: home, Browser: os.Getenv("BROWSER_HUB_BROWSER"), DailyKey: os.Getenv("BROWSER_HUB_DAILY_KEY"), Dashboard: true}
 			return m.Serve(ctx)
 		}
 	case "start", "show", "hide", "stop", "status", "cdp", "mcp", "pair":

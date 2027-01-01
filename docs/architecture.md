@@ -30,9 +30,11 @@ On Unix the service requires private directories owned by the current user. On W
 
 The CDP data path goes directly to Chromium or through Playwriter's existing relay. Browser Hub discovers endpoints and does not implement its own CDP dialect. This preserves native browser-level commands for managed profiles. Connecting directly also means a client can close the browser. Use distinct profiles for independent tasks.
 
-## Optional dashboard
+## Local dashboard
 
-The CLI requests a private link over the existing control channel. The supervisor starts a temporary HTTP listener on an OS-assigned loopback port and embeds all assets. Each new link replaces the previous listener. The page moves the random URL fragment into tab session storage and sends it as a bearer token. The supervisor verifies the host, origin and token and restricts the API to inventory, managed browser controls and explicit pairing. It exposes no script execution or daemon shutdown operation. The listener closes after eight hours or on shutdown.
+The supervisor binds a loopback HTTP listener at startup (default port 19989) and embeds all assets. A failed bind leaves private IPC available. The CLI requests a private link over IPC, reusing the current listener or retrying the configured port. It rotates the bearer token with an eight-hour lifetime. The dashboard removes the fragment and stores the accepted token in origin-scoped local storage. Requests require the expected host, origin and token. No endpoint accepts scripts or daemon shutdown commands.
+
+Changing ports binds the new listener and atomically saves settings before retiring the old one. The response supplies a fresh private link for the new origin. The previous listener drains active requests, including the redirect response. Process names and PIDs are diagnostic hints only.
 
 ## Managed profiles
 

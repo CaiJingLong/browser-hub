@@ -13,10 +13,11 @@ import (
 	"time"
 
 	"github.com/CaiJingLong/browser-hub/internal/hub"
+	"github.com/CaiJingLong/browser-hub/internal/version"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var identity = &mcp.Implementation{Name: "browser-hub", Version: "0.1.0"}
+var identity = &mcp.Implementation{Name: "browser-hub", Version: version.Current}
 
 type input struct {
 	Code string `json:"code" jsonschema:"Playwriter JavaScript. Use state and context. Create your own tab with state.page = await context.newPage(). Use console.log for results."`
