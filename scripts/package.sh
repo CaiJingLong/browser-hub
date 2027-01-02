@@ -30,7 +30,7 @@ cp "scripts/$installer" "$dir/scripts/"
 if [[ -d extension ]]; then
  cp -R extension "$dir/extension"
 fi
-cp LICENSE THIRD_PARTY_LICENSES.txt README*.md INSTALL*.md SECURITY.md CONTRIBUTING.md "$dir/"
+cp LICENSE THIRD_PARTY_LICENSES.txt CHANGELOG.md README*.md INSTALL*.md SECURITY.md CONTRIBUTING.md "$dir/"
 cp docs/* "$dir/docs/"
 goroot=$(go env GOROOT)
 license="$goroot/LICENSE"

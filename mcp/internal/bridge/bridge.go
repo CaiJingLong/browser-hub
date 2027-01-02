@@ -28,7 +28,7 @@ type status struct {
 }
 
 func upstream(p hub.Profile) map[string]any {
-	if p.Name == "daily" {
+	if p.Name == "daily" && p.Mode != "native" {
 		return map[string]any{"browser": p.Key}
 	}
 	return map[string]any{"direct": p.WS}

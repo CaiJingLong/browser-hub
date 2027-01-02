@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](INSTALL.zh-CN.md)
 
-[安装指南](INSTALL.zh-CN.md) · [English](README.md) · [架构设计](docs/architecture.md) · [依赖说明](docs/dependencies.md) · [安全边界](SECURITY.md)
+[安装指南](INSTALL.zh-CN.md) · [English](README.md) · [更新日志](CHANGELOG.md) · [架构设计](docs/architecture.md) · [依赖说明](docs/dependencies.md) · [安全边界](SECURITY.md)
 
 Browser Hub 在本机为 AI Agent、Playwright 脚本与各类 CDP 客户端管理多套持久化浏览器配置。你可以让 Agent 在独立的 Edge / Chrome / Chromium 中后台工作，遇到登录或验证码等手动步骤时切换成可见窗口，处理完再切回无头模式；需要借用日常浏览器登录态时，也可通过显式配对的 `daily` 通道零共享起手新建受控标签页，或按需共享指定已有标签页，全程无需复制个人配置目录。
 

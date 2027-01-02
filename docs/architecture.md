@@ -10,12 +10,13 @@ flowchart LR
     adapter -->|check binding| hub[bh serve]
     adapter -->|stdio| pw[Playwriter]
     hub -->|spawn and stop| managed[Managed Edge or Chromium]
-    hub -->|read extension inventory| relay[Playwriter relay]
+    hub -->|built-in relay 19987| nativeExt[Built-in MV3 background.js]
+    hub -->|optional compat 19988| relay[Playwriter relay]
     client -->|native CDP| managed
-    client -->|extension CDP| relay
-    pw --> managed
-    pw --> relay
-    relay -->|extension| daily[User-owned browser]
+    client -->|native ext CDP| hub
+    client -->|compat CDP| relay
+    nativeExt -->|chrome.debugger + blocklist| daily[User-owned browser]
+    relay -->|extension| daily
 ```
 
 The supervisor owns process lifecycle. Clients send one JSON request per connection. CLI operations use private IPC. The dashboard has its own loopback HTTP listener. The CLI can still control profiles if the dashboard port is occupied.
@@ -48,9 +49,14 @@ A graceful daemon exit closes its managed children. A crashed daemon can leave a
 
 ## Daily routing
 
-`daily` is reserved. The operator supplies one stable installation key. Each lookup requires exactly one ready match in the local extension inventory. Ambiguous, missing and offline routes fail. The WebSocket URL selects the current extension connection ID. A browser key is a routing hint, not proof of identity.
+`daily` is reserved. The operator supplies one stable installation key (`bh:<Browser>:<installId>` for the built-in native MV3 extension, or `install:<Browser>:<installId>` for the optional Playwriter compatibility relay). Browser Hub scans managed profile extension storage under `<BROWSER_HUB_HOME>/profiles/*` and automatically excludes managed profiles from `daily` pairing and routing to prevent circular mis-pairing.
 
-The supervisor never launches or closes the daily browser. The Playwriter extension and relay control supported CDP operations and tab sharing. When opted in, the supervisor can also host the local `playwriter serve --host 127.0.0.1` relay (either from a dedicated `<BROWSER_HUB_HOME>/relay` package directory managed by Browser Hub or from an existing system install discovered via `bun`/`npm`/`pnpm`/`yarn`/`PATH`, or a user-specified absolute path); if an external relay is already listening on `127.0.0.1:19988`, Browser Hub reuses it without terminating external processes. When the paired extension is online with zero shared targets (`ActiveTargets == 0`), existing unshared tabs remain isolated and unreadable, while a connected `daily` client can still use zero-shared start (`context.newPage()`) to create a fresh controlled tab that inherits the profile's signed-in session and close only the tab it created. Existing open tabs are exposed only when explicitly shared via the extension. Accordingly, fully revoking access requires disconnecting or disabling the extension rather than only unpairing or clearing shared tabs. No automatic fallback from a failed managed launch to a user's signed-in browser is allowed.
+The supervisor never launches or closes the daily browser.
+
+- **Built-in native extension (`127.0.0.1:19987`)**: `bh serve` runs a pure-Go WebSocket/CDP relay directly connected to the first-party MV3 `extension/background.js` (zero `content_scripts`, zero Node.js dependency). It enforces **default-allow + user blocklist** (browser internal schemes and Browser Hub's own dashboard port are always blocked; custom domain/URL-prefix rules sync bidirectionally via `browsers.json`, plus per-tab blocks in the popup) and **lazy on-demand debugger attachment** (zero `chrome.debugger` sessions while idle; per-tab 2.5s attach timeout skipping discarded/sleeping tabs; automatic detach when the last CDP client disconnects).
+- **Optional Playwriter compatibility (`127.0.0.1:19988`)**: When opted in, the supervisor can host `playwriter serve --host 127.0.0.1` from `<BROWSER_HUB_HOME>/relay` or a detected system install (`bun`/`npm`/`pnpm`/`yarn`/`PATH`), reusing any already-running external relay without terminating external processes.
+
+No automatic fallback from a failed managed launch to a user's signed-in browser is allowed.
 
 ## Optional integrations
 

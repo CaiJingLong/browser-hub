@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](INSTALL.md)
 
-[Install](INSTALL.md) · [中文说明](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Install](INSTALL.md) · [中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 Browser Hub gives local AI agents, Playwright scripts, and CDP clients a named browser to work with. Start a persistent Edge, Chrome, or Chromium profile in the background, switch to a visible window for login or 2FA, then return to headless mode. A separate, opt-in `daily` route lets trusted clients borrow your everyday browser's signed-in session via zero-shared new tabs—or act on an explicitly shared tab—without copying your profile.
 

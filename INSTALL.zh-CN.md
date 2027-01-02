@@ -90,9 +90,16 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 
 ## 5. 可选日常浏览器
 
-复用或安装第 4 节的 Playwriter CLI。仅此路线无需构建 `bh-mcp`。在用户指定的浏览器中审核 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) 的权限。扩展可访问调试后端及网站数据，安装和页面共享由用户授权。若中继尚未运行，启动 `playwriter serve --host 127.0.0.1`。
+**推荐：内置 Browser Hub 原生 MV3 扩展（`extension/`，零 Node.js 依赖）**
 
-在管理页面打开配对窗口。若同时连接了多个浏览器实例，可先在允许共享的普通网页点击扩展图标，根据「新增共享」、备注和尾号确认目标（配对完成后可取消该页共享）。不要共享管理页，也不要根据列表顺序猜测。经确认后在界面配对，或用 `bh extensions` 和 `bh pair STABLE_KEY`。用 `bh status daily` 验证扩展连接，另行核对共享目标数。配对完成且扩展在线后，平时可保持共享数为 `0`（原有个人标签页隔离不可见），仅借用日常登录态时由客户端通过 `context.newPage()` 零共享起手新建受控页；仅在需要查看或操作某个已打开页面时再手动点扩展共享。
+1. 运行 `bh extension path`（或在管理页点击「复制扩展路径」）获取随 `bh` 一起安装的 `extension/` 目录。
+2. 在日常 Edge / Chrome 打开 `edge://extensions`（或 `chrome://extensions`），开启「开发人员模式」，点击「加载解压缩的扩展」并选中该目录。
+3. 在管理页点击「配对浏览器」，或执行 `bh extensions` 与 `bh pair <StableKey>` 绑定 `bh:...` 原生扩展（`agent` 等托管实例会被自动排除，避免误配）。
+4. 原生扩展直连 `bh serve` 内置中继（`127.0.0.1:19987`），采用**默认放行 + 黑名单屏蔽**（浏览器内部页与管理中台始终默认屏蔽；可通过扩展弹窗、管理页或 `bh blocklist add|remove` 屏蔽任意域名、URL 前缀或当前标签页）与按需懒附着机制（空闲时不挂载 debugger、不因休眠页卡死）。
+
+**可选兼容：Playwriter 扩展**
+
+如需继续使用外部 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)，可通过 `bh relay install [版本]` 在 `~/.browser-hub/relay` 独立安装或用 `bh relay detect` / `bh relay use` 复用系统包，再配对 `install:...` 标识。配对完成且扩展在线后支持零共享起手新建受控页或按需共享现有页。
 
 ## 6. 完成和维护
 
@@ -109,4 +116,4 @@ npx -y skills@1.13.1 add CaiJingLong/browser-hub --skill browser-hub -g -a codex
 | 找不到 MCP 适配器 | 确认选择了 MCP，检查 `bh-mcp --version`、客户端使用的绝对路径和 Playwriter。旧配置需要另装适配器。 |
 | 日常浏览器在线但没有页面 | 连接就绪和已共享网页是两种状态，先核对所选扩展和共享数量。共享数为 0 时原有标签页保持隔离不可见；需要查看现有页请手动共享，仅需借用日常登录态可直接通过 `context.newPage()` 零共享起手新建受控页。 |
 
-管理端口默认 `19989`，扩展中继固定为 `19988`，独立浏览器的 CDP 端口由系统动态分配。不要将三者混用。
+管理端口默认 `19989`，内置原生扩展中继固定为 `19987`，可选 Playwriter 兼容中继固定为 `19988`，独立浏览器的 CDP 端口由系统动态分配。不要混用。

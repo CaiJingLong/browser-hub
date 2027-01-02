@@ -15,4 +15,4 @@ Browser Hub is MIT licensed. The [core module](https://github.com/CaiJingLong/br
 
 The separately installable Skill contains Markdown, agent metadata and a Node.js helper that uses built-in modules only. Neither the Skills CLI nor Node.js is required to run the core. Playwriter CLI is required for the optional MCP and daily routes. The browser extension is only needed for daily access.
 
-The repository includes no browser binary, bundled browser extension, user profile, or ChatGPT code. Playwriter runs as an independent program and has its own dependency tree and privacy settings. The adapter requests disabled Playwriter logging and telemetry. A relay already running keeps its original settings.
+The repository includes a zero-dependency first-party MV3 browser extension (`extension/`) for the optional daily route and includes no browser binary, user profile, third-party extension code, or ChatGPT code. Playwriter remains an optional external compatibility dependency with its own dependency tree. The MCP adapter requests disabled Playwriter logging and telemetry, and an existing external relay keeps its original settings.

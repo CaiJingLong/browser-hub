@@ -90,9 +90,16 @@ Reuse Playwriter or install it in the agreed scope. The tested combination uses 
 
 ## 5. Optional daily browser
 
-Reuse the Playwriter CLI from section 4 or install just that CLI. This route does not require bh-mcp. Review [extension permissions](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) with the user. The extension can access debugger and website data. Obtain consent for the intended browser and pages. If necessary start `playwriter serve --host 127.0.0.1`.
+**Recommended: Built-in native MV3 extension (`extension/`, zero Node.js dependency)**
 
-Open the pairing dialog. If multiple browser instances are connected, temporarily share an intended ordinary page using its extension icon and check the increased target count, labels and key suffix (you can unshare it after pairing). Never share the dashboard or guess by position. Pair the confirmed instance in the UI or with `bh extensions` and `bh pair STABLE_KEY`. Verify `bh status daily` and the shared-target count separately. Once paired and online, you can keep zero existing tabs shared (keeping personal tabs isolated) and let clients open fresh controlled tabs via `context.newPage()` to reuse the daily signed-in session, or share a specific open tab only when the client needs to inspect or act on it.
+1. Run `bh extension path` (or click **复制扩展路径** in the dashboard) to get the unpacked `extension/` directory installed alongside `bh`.
+2. In your daily Edge or Chrome, open `edge://extensions` or `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select that directory.
+3. Pair the detected native extension (`bh:...`) in the dashboard or via `bh extensions` and `bh pair STABLE_KEY`. Browser Hub automatically excludes managed profiles (such as `agent`) from daily pairing and routing.
+4. The native extension connects directly to the built-in loopback relay on `127.0.0.1:19987` with **default-allow + user blocklist** (browser internal pages and Browser Hub's own dashboard are always blocked; block sensitive domains or individual tabs from the extension popup, dashboard, or `bh blocklist add|remove`) and lazy on-demand debugger attachment.
+
+**Optional Playwriter compatibility**
+
+If you prefer the external [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe), reuse or install Playwriter via `bh relay install [VERSION]` (isolated under `~/.browser-hub/relay`) or select a detected system install (`bh relay detect`, `bh relay use`), then pair its `install:...` key via `bh ui` or `bh pair STABLE_KEY`. Verify `bh status daily` and the shared-target count separately. Once paired and online, you can keep zero existing tabs shared and let clients open fresh controlled tabs via `context.newPage()`, or share a specific open tab when needed.
 
 ## 6. Handoff and maintenance
 
@@ -109,4 +116,4 @@ For removal, replace `install` with `uninstall` in section 2. Data remains under
 | MCP adapter missing | Verify the user selected MCP, check `bh-mcp --version`, and set absolute executable paths. Older launcher configurations need the separate adapter. |
 | Daily browser ready but empty | Check the selected extension and the shared-target count separately. Zero shared targets keeps existing tabs private; share an existing tab to inspect it, or open a fresh controlled tab via `context.newPage()` for zero-shared start. |
 
-Dashboard port 19989 is configurable. The Playwriter relay uses 19988. Managed browser CDP ports are ephemeral. Each has a different role.
+Dashboard port 19989 is configurable. The built-in native extension relay uses 19987. The optional Playwriter relay uses 19988. Managed browser CDP ports are ephemeral. Each has a different role.
