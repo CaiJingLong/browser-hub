@@ -32,7 +32,13 @@ case "${1:-}" in
      if [[ -n "${!key:-}" ]]; then plutil -insert "EnvironmentVariables.$key" -string "${!key}" "$tmp"; fi
    done
    plutil -lint "$tmp"
-   if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
+   if launchctl print "$domain/$label" >/dev/null 2>&1; then
+     launchctl bootout "$domain/$label" || true
+     for ((i=0;i<60;i++)); do
+       if ! launchctl print "$domain/$label" >/dev/null 2>&1; then break; fi
+       sleep 0.25
+     done
+   fi
    install -m 755 "$root/bin/bh" "$target.new"
    if [[ -n "${BROWSER_HUB_CODESIGN_ID:-}" ]]; then
      codesign --force --sign "$BROWSER_HUB_CODESIGN_ID" --identifier "$label" "$target.new"
@@ -58,7 +64,13 @@ case "${1:-}" in
    ;;
  status) launchctl print "$domain/$label" ;;
  uninstall)
-   if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
+   if launchctl print "$domain/$label" >/dev/null 2>&1; then
+     launchctl bootout "$domain/$label" || true
+     for ((i=0;i<60;i++)); do
+       if ! launchctl print "$domain/$label" >/dev/null 2>&1; then break; fi
+       sleep 0.25
+     done
+   fi
    if [[ "$(readlink "$link" || true)" == "$target" ]]; then unlink "$link"; fi
    if [[ -f "$plist" ]]; then unlink "$plist"; fi
    if [[ -f "$target" ]]; then unlink "$target"; fi
