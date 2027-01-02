@@ -2,6 +2,13 @@
 
 All notable changes to Browser Hub are documented in this file.
 
+## v0.1.1 (2027-01-02)
+
+### Native Extension CDP Stability & Observability
+- Fixed a race condition where concurrent per-session CDP command dispatch in the built-in relay (`internal/hub/extrelay.go`) could allow `Runtime.enable` to complete before `Page.getFrameTree`, causing Playwright to drop `Runtime.executionContextCreated` and hang `evaluate()` on already-loaded tabs until reload. Commands within each `sessionId` are now strictly serialized FIFO while distinct tabs remain concurrent.
+- Added `Runtime.disable` → `Runtime.enable` replay in `extension/background.js` when reusing an already-attached tab session (e.g. concurrent clients or quick reconnects), plus a 20-second per-command timeout on `chrome.debugger.sendCommand` so stalled commands fail cleanly instead of hanging indefinitely.
+- Added rolling server diagnostics logging to `~/.browser-hub/hub.log` (`0600`, auto-rotates at 2 MB to `hub.log.1`, sanitized with no tokens or page content).
+
 ## v0.1.0 (2027-01-02)
 
 ### Built-in Native MV3 Extension & Pure-Go Relay (`daily`)
