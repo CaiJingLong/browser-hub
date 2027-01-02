@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/CaiJingLong/browser-hub/internal/version"
@@ -21,18 +23,57 @@ var web embed.FS
 type panelState struct {
 	Version string
 	preferences
-	Profiles            []Profile
-	Candidates          []Extension
-	Daily               *Profile
-	DailyExt            *Extension `json:",omitempty"`
-	Key                 string
-	Managed, Relay      bool
-	RelayManaged        bool
-	RelayPID            int    `json:",omitempty"`
-	RelayRuntimeVersion string `json:",omitempty"`
-	RelayRuntimePID     int    `json:",omitempty"`
-	RelayAvailable      bool
-	RelayPackages       RelayPackages
+	Profiles             []Profile
+	Candidates           []Extension
+	UnreadyCandidates    []Extension `json:",omitempty"`
+	NativeRelay          bool
+	NativeRelayAddr      string            `json:",omitempty"`
+	NativeExtensions     []NativeExtension `json:",omitempty"`
+	ExtensionDir         string            `json:",omitempty"`
+	Daily                *Profile
+	DailyExt             *Extension `json:",omitempty"`
+	DailyManagedConflict string     `json:",omitempty"`
+	Key                  string
+	Managed, Relay       bool
+	RelayManaged         bool
+	RelayPID             int    `json:",omitempty"`
+	RelayRuntimeVersion  string `json:",omitempty"`
+	RelayRuntimePID      int    `json:",omitempty"`
+	RelayAvailable       bool
+	RelayPackages        RelayPackages
+}
+
+// ResolveExtensionDir 定位本机已安装或源码仓库中的 Browser Hub MV3 扩展目录。
+func ResolveExtensionDir() string {
+	var candidates []string
+	if exe, err := os.Executable(); err == nil {
+		realExe := exe
+		if r, err := filepath.EvalSymlinks(exe); err == nil {
+			realExe = r
+		}
+		exeDir := filepath.Dir(realExe)
+		candidates = append(candidates,
+			filepath.Join(exeDir, "extension"),
+			filepath.Join(exeDir, "..", "extension"),
+			filepath.Join(exeDir, "..", "lib", "browser-hub", "extension"),
+		)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		candidates = append(candidates, filepath.Join(home, ".local", "lib", "browser-hub", "extension"))
+	}
+	if wd, err := os.Getwd(); err == nil && wd != "" {
+		candidates = append(candidates, filepath.Join(wd, "extension"))
+	}
+	for _, dir := range candidates {
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			continue
+		}
+		if st, err := os.Stat(filepath.Join(abs, "manifest.json")); err == nil && !st.IsDir() {
+			return abs
+		}
+	}
+	return ""
 }
 
 func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
@@ -71,6 +112,52 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	if err != nil {
 		return s, err
 	}
+	m.extMu.RLock()
+	nativeOn := m.extRelay != nil
+	m.extMu.RUnlock()
+	s.NativeRelay = nativeOn
+	if nativeOn {
+		s.NativeRelayAddr = m.extRelayHost()
+	}
+	s.ExtensionDir = ResolveExtensionDir()
+
+	managedIDs := managedProfileInstallIDs(m.Home)
+	if s.Key != "" {
+		s.DailyManagedConflict = managedProfileForKeyMap(managedIDs, s.Key)
+	}
+
+	// 1. 收集原生扩展候选（自动排除托管实例）
+	nativeItems := m.NativeExtensions()
+	for i := range nativeItems {
+		nativeItems[i].ConnID = ""
+		if nativeItems[i].ManagedProfile != "" {
+			continue
+		}
+		s.NativeExtensions = append(s.NativeExtensions, nativeItems[i])
+		extEntry := Extension{
+			Browser:           nativeItems[i].Browser,
+			StableKey:         nativeItems[i].StableKey,
+			ActiveTargets:     nativeItems[i].AllowedTabs,
+			InventoryReady:    true,
+			PlaywriterVersion: nativeItems[i].Version,
+			Source:            "native",
+		}
+		s.Candidates = append(s.Candidates, extEntry)
+		if s.Key == nativeItems[i].StableKey && s.DailyManagedConflict == "" {
+			host := m.extRelayHost()
+			s.Daily = &Profile{
+				Name: "daily",
+				Mode: "native",
+				Key:  s.Key,
+				HTTP: "http://" + host,
+				WS:   "ws://" + host + "/cdp?key=" + url.QueryEscape(s.Key),
+			}
+			copyExt := extEntry
+			s.DailyExt = &copyExt
+		}
+	}
+
+	// 2. 收集兼容通道 Playwriter 扩展（同样排除托管实例，且单独暴露未就绪项供诊断）
 	items, err := m.extensions(ctx)
 	pkgs := m.RelayPackages(ctx, false)
 	relaySt := m.RelayStatus(ctx)
@@ -81,18 +168,28 @@ func (m *Manager) snapshot(ctx context.Context) (panelState, error) {
 	s.RelayRuntimePID = relaySt.RuntimePID
 	s.RelayAvailable = pkgs.ActivePath != ""
 	s.RelayPackages = pkgs
-	if p, e := dailyRouteAt(m.relayHost(), s.Key, items); e == nil {
-		s.Daily = &p[0]
+	if s.Daily == nil && s.DailyManagedConflict == "" && !strings.HasPrefix(s.Key, "bh:") {
+		if p, e := dailyRouteAt(m.relayHost(), s.Key, items); e == nil {
+			s.Daily = &p[0]
+		}
 	}
 	for _, item := range items {
+		item.Source = "playwriter"
+		item.ManagedProfile = managedProfileForKeyMap(managedIDs, item.StableKey)
 		if s.Key != "" && item.StableKey == s.Key && s.DailyExt == nil {
 			copyItem := item
 			copyItem.ExtensionID = ""
 			s.DailyExt = &copyItem
 		}
+		if item.ManagedProfile != "" {
+			continue
+		}
 		if _, e := dailyRouteAt(m.relayHost(), item.StableKey, items); e == nil && item.InventoryReady && item.ExtensionID != "" {
 			item.ExtensionID = ""
 			s.Candidates = append(s.Candidates, item)
+		} else if !item.InventoryReady {
+			item.ExtensionID = ""
+			s.UnreadyCandidates = append(s.UnreadyCandidates, item)
 		}
 	}
 	return s, nil
@@ -236,6 +333,16 @@ func (m *Manager) panelHandler(panel *dashboard) http.Handler {
 			}
 		case "relay-remove":
 			if _, err := m.RemoveRelayPackage(ctx); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "blocklist-add":
+			if _, err := m.AddBlockRule(q.Name); err != nil {
+				http.Error(w, err.Error(), 409)
+				return
+			}
+		case "blocklist-remove":
+			if _, err := m.RemoveBlockRule(q.Name); err != nil {
 				http.Error(w, err.Error(), 409)
 				return
 			}

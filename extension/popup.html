@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Browser Hub</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <strong>Browser Hub</strong>
+    <span id="conn" class="badge">检测中</span>
+  </header>
+  <section id="tabBox">
+    <div class="row">
+      <span class="label">当前标签页</span>
+      <span id="tabBadge" class="badge"></span>
+    </div>
+    <div id="tabUrl" class="url"></div>
+    <div class="actions">
+      <button id="toggleDomain" class="primary" disabled>屏蔽当前域名</button>
+      <button id="toggleTab" disabled>屏蔽当前页</button>
+    </div>
+  </section>
+  <section>
+    <div class="row">
+      <span class="label">黑名单规则</span>
+      <span id="ruleCount" class="muted"></span>
+    </div>
+    <form id="addForm">
+      <input id="ruleInput" placeholder="输入域名或 URL 前缀，如 bank.com" autocomplete="off">
+      <button type="submit">添加</button>
+    </form>
+    <div id="rules"></div>
+  </section>
+  <footer>
+    <span id="keyHint" class="muted"></span>
+    <a id="openPanel" href="#" target="_blank">打开中台 ↗</a>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>

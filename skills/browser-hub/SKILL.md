@@ -35,6 +35,8 @@ Manage the user's local Browser Hub installation in their language. Run the requ
 | Open a window for a manual step | `bh show NAME` |
 | Return to headless mode | `bh hide NAME` |
 | Stop while retaining data | `bh stop NAME` |
+| Print built-in MV3 extension path or connected native browsers | `bh extension [path\|status]` |
+| Manage daily browser blocklist rules | `bh blocklist [list\|add\|remove]` |
 | Check, start or stop the local Playwriter relay | `bh relay [status\|start\|stop]` |
 | Detect local Playwriter installs (`managed`/`bun`/`npm`/`pnpm`/`yarn`) | `bh relay detect` |
 | Install or update managed Playwriter in `~/.browser-hub/relay` | `bh relay install [VERSION]` |

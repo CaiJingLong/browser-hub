@@ -68,7 +68,7 @@ function settings(args) {
     const value = arg.slice(eq + 1)
     if (key === 'mode' && ['headed','headless'].includes(value)) patch.StartMode = value
     else if (key === 'refresh' && /^(0|5|10|30|60)$/.test(value)) patch.Refresh = Number(value)
-    else if (key === 'port' && /^\d{4,5}$/.test(value) && +value >= 1024 && +value <= 65535 && ![8770,19988].includes(+value)) patch.Port = Number(value)
+    else if (key === 'port' && /^\d{4,5}$/.test(value) && +value >= 1024 && +value <= 65535 && ![8770,19987,19988].includes(+value)) patch.Port = Number(value)
     else if (key === 'relay_auto_start' && ['true','false'].includes(value)) patch.RelayAutoStart = value === 'true'
     else if (key === 'playwriter') patch.PlaywriterBin = value === 'auto' ? '' : value
     else throw new Error('Invalid setting or reserved port')

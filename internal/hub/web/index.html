@@ -45,7 +45,7 @@ bh start agent  启动独立实例
 bh cdp agent    获取 CDP 地址
 bh-mcp agent    启动另装的 MCP 适配器</pre>
   <h3>3. 连接日常浏览器</h3>
-  <p>在日常浏览器中安装 Playwriter 扩展后，可直接在「设置」里选择复用系统已安装的 Playwriter（自动检测 bun / npm / pnpm / yarn）或在 <code>~/.browser-hub/relay</code> 独立安装管理，也可在本页面直接点击「启动中继」并开启随服务自启。配对并在线后支持零共享起手新建受控标签页，或按需点击扩展图标共享已有网页。请勿共享管理页。取消配对后，要撤销已有访问还需断开扩展。</p>
+  <p>推荐使用内置 <strong>Browser Hub 原生扩展</strong>（零外部中继依赖、黑名单默认放行、平时零 debugger 挂载防卡死）：在日常 Edge/Chrome 打开扩展页启用开发者模式，加载「复制扩展路径」给出的目录后点击「配对浏览器」即可。需要屏蔽隐私站点时，可在扩展弹窗或中台「黑名单」一键屏蔽域名或单页。同时也兼容已有 Playwriter 中继。</p>
   <div class="actions"><button class="cancel primary">知道了</button></div>
 </dialog>
 <dialog id="updates">
@@ -116,7 +116,19 @@ bh-mcp agent    启动另装的 MCP 适配器</pre>
   <h2>配对日常浏览器</h2>
   <p id="hint"></p>
   <div id="candidates"></div>
-  <div class="actions"><a href="https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe" target="_blank" rel="noopener noreferrer">安装扩展</a><span class="spacer"></span><button class="cancel">关闭</button><button id="rescan">重新检测</button></div>
+  <div class="actions"><button type="button" id="copyExtDir">复制内置扩展路径</button><a href="https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe" target="_blank" rel="noopener noreferrer">Playwriter 扩展</a><span class="spacer"></span><button class="cancel">关闭</button><button id="rescan">重新检测</button></div>
+</dialog>
+<dialog id="blocklistDialog">
+  <form id="blocklistForm">
+    <h2>日常浏览器黑名单</h2>
+    <p>原生扩展采用<strong>默认放行 + 黑名单屏蔽</strong>模式：除浏览器内部页与本管理中台始终屏蔽外，其余普通网页默认允许 Agent 访问；加入下方黑名单的域名或 URL 前缀将禁止访问与附着。</p>
+    <div class="bar pkg-controls">
+      <input id="blockRuleInput" placeholder="输入域名（如 bank.com）或 http(s):// 前缀" autocomplete="off">
+      <button type="submit" class="primary">添加</button>
+    </div>
+    <div id="blocklistItems"></div>
+    <div class="actions"><button type="button" class="cancel">关闭</button></div>
+  </form>
 </dialog>
 <dialog id="labelDialog">
   <form id="labelForm">

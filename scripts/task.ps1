@@ -30,11 +30,19 @@ if ($job) {
 }
 if ($Action -eq 'uninstall') {
     if (Test-Path -LiteralPath $exe) { Remove-Item -LiteralPath $exe }
+    $extDir = Join-Path $dir 'extension'
+    if (Test-Path -LiteralPath $extDir) { Remove-Item -LiteralPath $extDir -Recurse -Force }
     Write-Output 'Service removed. Browser profiles retained.'
     exit 0
 }
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 Copy-Item -LiteralPath $source -Destination $exe -Force
+$extSource = Join-Path $PSScriptRoot '..\extension'
+if (Test-Path -LiteralPath $extSource) {
+    $extTarget = Join-Path $dir 'extension'
+    if (Test-Path -LiteralPath $extTarget) { Remove-Item -LiteralPath $extTarget -Recurse -Force }
+    Copy-Item -LiteralPath $extSource -Destination $extTarget -Recurse -Force
+}
 $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType Interactive -RunLevel Limited
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
 $run = New-ScheduledTaskAction -Execute $exe -Argument 'serve' -WorkingDirectory $dir

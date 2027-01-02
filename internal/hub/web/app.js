@@ -98,21 +98,37 @@ function pairDialog() {
 }
 function candidates(s) {
   const entries = [...(s.Candidates || [])]
+  const unready = [...(s.UnreadyCandidates || [])]
   const pinned = k => k === s.Pinned
-  entries.sort((a,b) => Number(pinned(b.StableKey)) - Number(pinned(a.StableKey)))
-  $('hint').textContent = !s.Relay ? 'Playwriter 中继尚未启动，请先点击「启动中继」或运行 playwriter serve --host 127.0.0.1。' :
-    !entries.length ? '未检测到就绪的扩展，请在日常浏览器安装并启用 Playwriter。' :
-    entries.every(c => s.Labels[c.StableKey]) ? '请选择日常使用的浏览器。备注和置顶仅保存在本机。' :
-    '分不清？在要共享的普通网页点一次 Playwriter 扩展，再回来查看「新增共享」标记。请勿共享本管理页。'
-  $('candidates').replaceChildren(...entries.map(item => {
+  entries.sort((a, b) => {
+    const nativeDiff = Number(b.Source === 'native') - Number(a.Source === 'native')
+    if (nativeDiff !== 0) return nativeDiff
+    return Number(pinned(b.StableKey)) - Number(pinned(a.StableKey))
+  })
+  $('copyExtDir').hidden = !s.ExtensionDir
+  $('hint').textContent = !entries.length && !unready.length
+    ? (s.ExtensionDir
+      ? '尚未检测到已连接的日常浏览器扩展。推荐在 Edge/Chrome 扩展页加载内置扩展目录：' + s.ExtensionDir + '（已自动排除托管实例）。'
+      : '未检测到就绪的扩展，请加载 Browser Hub 原生扩展或启用 Playwriter。')
+    : !entries.length && unready.length
+    ? '检测到未就绪的 Playwriter 扩展（见下方提示）；推荐改用 Browser Hub 原生扩展，或先在浏览器重载 Playwriter 扩展。'
+    : '请选择你的日常浏览器（Browser Hub 托管实例已自动排除，优先推荐使用「原生扩展 · 黑名单模式」）。'
+
+  const nodes = entries.map(item => {
     const k = item.StableKey
-    const name = s.Labels[k] || item.Browser
-    const added = item.ActiveTargets > baseline?.get(k)
-    const box = el('div', '', 'candidate' + (pinned(k) ? ' pinned' : ''))
+    const isNative = item.Source === 'native'
+    const name = s.Labels[k] || (item.Browser + (isNative ? '（原生扩展）' : ''))
+    const added = !isNative && item.ActiveTargets > baseline?.get(k)
+    const box = el('div', '', 'candidate' + (pinned(k) || isNative ? ' pinned' : ''))
     const identity = el('div', '', 'identity')
     identity.title = k
-    identity.append(el('b', name), el('small', (pinned(k) ? '置顶 · ' : '') + '共享 ' + item.ActiveTargets + ' 项 · …' + k.slice(-4)))
-    if (added) identity.append(el('span', '新增共享', 'badge online'))
+    const meta = (pinned(k) ? '置顶 · ' : '')
+      + (isNative ? '原生扩展 · 可访问 ' + item.ActiveTargets + ' 页' : 'Playwriter · 共享 ' + item.ActiveTargets + ' 项')
+      + (item.PlaywriterVersion ? ' · v' + item.PlaywriterVersion : '')
+      + ' · …' + k.slice(-4)
+    identity.append(el('b', name), el('small', meta))
+    if (isNative) identity.append(el('span', '黑名单模式', 'badge online'))
+    else if (added) identity.append(el('span', '新增共享', 'badge online'))
     const edit = button('备注', () => {
       editing = k
       $('identity').textContent = item.Browser + ' · ' + k
@@ -122,10 +138,43 @@ function candidates(s) {
     }, 'plain')
     const choose = button('配对', () => {
       $('pairing').close()
-      confirmAction('配对「' + name + '」？', '扩展尾号 ' + k.slice(-4) + ' 将用于 daily。本机客户端可以操作共享的页面。', 'pair', k)
-    }, pinned(k) ? 'primary' : '')
-    box.append(identity,edit,choose)
+      confirmAction('配对「' + name + '」？', '扩展尾号 ' + k.slice(-4) + ' 将用于 daily。' + (isNative ? '默认放行非黑名单网页，可随时在扩展或中台添加黑名单。' : '本机客户端可以操作该通道允许的页面。'), 'pair', k)
+    }, (isNative || pinned(k)) ? 'primary' : '')
+    box.append(identity, edit, choose)
     return box
+  })
+
+  for (const item of unready) {
+    const k = item.StableKey
+    const name = s.Labels[k] || item.Browser
+    const box = el('div', '', 'candidate unready')
+    const identity = el('div', '', 'identity')
+    identity.title = k
+    identity.append(
+      el('b', name),
+      el('small', 'Playwriter 未就绪（共享 ' + item.ActiveTargets + ' 项 · …' + k.slice(-4) + '）· 请在浏览器取消共享页或重载扩展，或改用内置原生扩展')
+    )
+    const badge = el('span', '握手未就绪', 'badge wait')
+    box.append(identity, badge)
+    nodes.push(box)
+  }
+
+  $('candidates').replaceChildren(...nodes)
+}
+function renderBlocklist(s) {
+  const rules = s.Blocklist || []
+  const box = $('blocklistItems')
+  if (!rules.length) {
+    box.replaceChildren(el('small', '当前没有自定义黑名单规则（浏览器内部页与本管理中台始终默认屏蔽）。', 'secondary'))
+    return
+  }
+  box.replaceChildren(...rules.map(rule => {
+    const item = el('div', '', 'candidate')
+    const id = el('div', '', 'identity')
+    id.append(el('b', rule))
+    const rm = button('移除', () => request('blocklist-remove', rule), 'danger')
+    item.append(id, rm)
+    return item
   }))
 }
 $('labelForm').onsubmit = e => {
@@ -146,13 +195,75 @@ function render(s) {
   // 日常浏览器卡片顶部总状态徽章
   const pkgs = s.RelayPackages || {}
   const managers = pkgs.Managers || []
+  const nativeList = s.NativeExtensions || []
+  const blockCount = (s.Blocklist || []).length
   const relayBadge = $('relay')
-  relayBadge.className = 'badge ' + (s.Relay ? 'online' : 'wait')
-  relayBadge.textContent = s.Relay
-    ? '上游中继在线' + (s.RelayRuntimeVersion ? ' · v' + s.RelayRuntimeVersion : '')
-    : (s.RelayAvailable ? '上游中继未启动' : '上游中继未安装')
+  if (s.NativeRelay) {
+    relayBadge.className = 'badge online'
+    relayBadge.textContent = nativeList.length
+      ? '内置扩展中继在线 · 已连 ' + nativeList.length + ' 个浏览器'
+      : '内置扩展中继在线 · ' + (s.NativeRelayAddr || '127.0.0.1:19987')
+  } else {
+    relayBadge.className = 'badge ' + (s.Relay ? 'online' : 'wait')
+    relayBadge.textContent = s.Relay
+      ? 'Playwriter 兼容中继在线' + (s.RelayRuntimeVersion ? ' · v' + s.RelayRuntimeVersion : '')
+      : '中继未启动'
+  }
 
-  // 主界面第 1 行：上游 Playwriter 中继服务（无需进设置即可看到状态、版本号与快捷启停）
+  // 主界面第 1 行：daily 日常浏览器连接状态（支持原生黑名单模式 + 托管实例误配保护）
+  const actions = []
+  if (s.Daily) actions.push(copy(s.Daily.WS))
+  actions.push(button('黑名单' + (blockCount ? ' (' + blockCount + ')' : ''), () => {
+    renderBlocklist(s)
+    $('blockRuleInput').value = ''
+    $('blocklistDialog').showModal()
+  }, 'plain'))
+  if (s.ExtensionDir) {
+    actions.push(button('复制扩展路径', async () => {
+      try {
+        await navigator.clipboard.writeText(s.ExtensionDir)
+        notify('已复制内置扩展目录路径')
+      } catch { window.prompt('请手动复制扩展目录路径', s.ExtensionDir) }
+    }, 'plain'))
+  }
+  if (!s.Managed) {
+    if (s.Key) actions.push(button('取消配对', () => confirmAction('取消日常浏览器配对？', '取消后 daily 路由将解除绑定，可随时重新配对。', 'unpair', ''), 'danger'))
+    else actions.push(button('配对浏览器', pairDialog, nativeList.length ? 'primary' : ''))
+  }
+  const selected = s.Candidates?.find(item => item.StableKey === s.Key)
+  const extInfo = selected || s.DailyExt
+  const isNativeKey = s.Key?.startsWith('bh:')
+  const notReady = Boolean(!isNativeKey && s.Relay && s.Key && !s.Daily && s.DailyExt && !s.DailyExt.InventoryReady)
+  const dailyStatus = s.DailyManagedConflict ? '误配到托管实例'
+    : s.Daily ? (s.Daily.Mode === 'native' ? '已连接 · 原生' : '已连接 · 兼容')
+    : !s.Key ? '未配对'
+    : isNativeKey ? '已配对 · 等待扩展'
+    : !s.Relay ? '已配对 · 等待中继'
+    : notReady ? '已配对 · 扩展未就绪'
+    : '已配对 · 离线'
+  let detail
+  if (s.DailyManagedConflict) {
+    detail = '当前配对指向了托管实例 ' + s.DailyManagedConflict + '（…' + s.Key.slice(-4) + '），已自动拦截。请点右侧「取消配对」后重新选择日常浏览器。'
+  } else if (s.Key) {
+    detail = (s.Labels[s.Key] || extInfo?.Browser || (isNativeKey ? '原生扩展' : '扩展')) + ' · …' + s.Key.slice(-4)
+    if (isNativeKey) {
+      detail += ' · 黑名单模式（默认全放行，黑名单 ' + blockCount + ' 条）'
+      if (extInfo) detail += ' · 可访问 ' + extInfo.ActiveTargets + ' 页'
+    } else {
+      if (extInfo?.PlaywriterVersion) detail += ' · 扩展 v' + extInfo.PlaywriterVersion
+      if (extInfo) detail += ' · 已共享 ' + extInfo.ActiveTargets + ' 项'
+      if (!s.Relay) detail += ' · 上游中继未启动，请先点击下方「启动中继」或改用内置原生扩展'
+      else if (notReady) detail += ' · Playwriter 扩展握手未就绪，请重载扩展或改用内置原生扩展'
+    }
+    if (s.Managed) detail += ' · 由服务环境变量指定'
+  } else {
+    detail = nativeList.length
+      ? '已检测到 ' + nativeList.length + ' 个 Browser Hub 原生扩展在线，点击右侧「配对浏览器」即可启用（黑名单默认放行）。'
+      : '推荐使用内置 Browser Hub Bridge 扩展（免外部中继、默认放行 + 黑名单屏蔽）；点击「复制扩展路径」在浏览器开发者模式加载。'
+  }
+  const dailyRow = row('link', 'daily', dailyStatus, s.Daily ? 'online' : 'wait', detail, actions)
+
+  // 主界面第 2 行：Playwriter 兼容中继状态（可按需启停或忽略）
   const autoTag = s.RelayAutoStart ? '随服务自启：开' : '随服务自启：关'
   const selectedTag = pkgs.ActiveLabel
     ? pkgs.ActiveLabel + (pkgs.ActiveVersion ? ' v' + pkgs.ActiveVersion : '')
@@ -172,21 +283,21 @@ function render(s) {
   } else if (s.RelayAvailable) {
     relayStatusText = '未启动'
     relayStatusCls = 'wait'
-    relayDetail = '127.0.0.1:19988 未监听 · 已选 ' + selectedTag + ' · ' + autoTag
+    relayDetail = '兼容通道（127.0.0.1:19988 未监听）· 已选 ' + selectedTag + ' · ' + autoTag
   } else {
     relayStatusText = '未安装'
     relayStatusCls = 'wait'
-    relayDetail = '127.0.0.1:19988 未监听 · 未检测到 playwriter，可直接一键安装独立包或配置系统路径'
+    relayDetail = '可选兼容通道（使用内置原生扩展时无需安装 Playwriter）'
   }
   const relayActions = []
   if (!s.Relay) {
     if (s.RelayAvailable) {
-      relayActions.push(button('启动中继', () => request('relay-start'), 'primary', 'play'))
+      relayActions.push(button('启动中继', () => request('relay-start'), '', 'play'))
     } else if (managers.length) {
-      relayActions.push(button('安装独立包', () => request('relay-install', '', { Version: '', Manager: managers[0].Name }), 'primary'))
+      relayActions.push(button('安装独立包', () => request('relay-install', '', { Version: '', Manager: managers[0].Name })))
     }
   } else if (s.RelayManaged) {
-    relayActions.push(button('停止中继', () => confirmAction('停止 Playwriter 中继？', '停止后日常浏览器连接将断开，需要时可随时重新启动。', 'relay-stop', ''), 'danger', 'stop'))
+    relayActions.push(button('停止中继', () => confirmAction('停止 Playwriter 中继？', '停止后 Playwriter 兼容通道将断开，内置原生扩展不受影响。', 'relay-stop', ''), 'danger', 'stop'))
   }
   relayActions.push(button(s.RelayAutoStart ? '自启：开' : '自启：关', () => request('settings', '', {
     Port: s.Port,
@@ -196,36 +307,12 @@ function render(s) {
     PlaywriterBin: s.PlaywriterBin || '',
   }), s.RelayAutoStart ? '' : 'plain'))
   relayActions.push(button('包与来源', () => openSettings(), 'plain'))
-  const relayRow = row('relay', 'Playwriter 中继', relayStatusText, relayStatusCls, relayDetail, relayActions)
+  const relayRow = row('relay', 'Playwriter 中继（兼容）', relayStatusText, relayStatusCls, relayDetail, relayActions)
   relayRow.classList.add('relay-row')
 
-  // 主界面第 2 行：daily 日常浏览器连接状态
-  const actions = []
-  if (s.Daily) actions.push(copy(s.Daily.WS))
-  if (!s.Managed) {
-    if (s.Key) actions.push(button('取消配对', () => confirmAction('取消日常浏览器配对？', '现有连接可能继续有效。如需撤销访问，请同时在浏览器中断开扩展。', 'unpair', ''), 'danger'))
-    else actions.push(button('配对浏览器', pairDialog))
-  }
-  const selected = s.Candidates?.find(item => item.StableKey === s.Key)
-  const extInfo = selected || s.DailyExt
-  const notReady = Boolean(s.Relay && s.Key && !s.Daily && s.DailyExt && !s.DailyExt.InventoryReady)
-  const dailyStatus = s.Daily ? '已连接'
-    : !s.Key ? '未配对'
-    : !s.Relay ? '已配对 · 等待中继'
-    : notReady ? '已配对 · 扩展未就绪'
-    : '已配对 · 离线'
-  let detail = s.Key
-    ? (s.Labels[s.Key] || extInfo?.Browser || '扩展') + ' · …' + s.Key.slice(-4)
-    : '通过 Playwriter 扩展连接，支持零共享起手新建受控页或按需共享现有标签页。'
-  if (extInfo?.PlaywriterVersion) detail += ' · 扩展 v' + extInfo.PlaywriterVersion
-  if (extInfo) detail += ' · 已共享 ' + extInfo.ActiveTargets + ' 项'
-  if (s.Managed) detail += ' · 由服务环境变量指定'
-  if (!s.Relay && s.Key) detail += ' · 上游中继未启动，请先点击上方「启动中继」'
-  else if (notReady) detail += ' · 扩展已连上但未完成就绪握手，请在浏览器扩展页重载 Playwriter 扩展'
-  const dailyRow = row('link', 'daily', dailyStatus, s.Daily ? 'online' : 'wait', detail, actions)
-
-  $('daily').replaceChildren(relayRow, dailyRow)
+  $('daily').replaceChildren(dailyRow, relayRow)
   candidates(s)
+  if ($('blocklistDialog').open) renderBlocklist(s)
   if ($('options').open) syncRelaySettings(s)
 }
 function syncRelaySettings(s, keepCustom = false) {
@@ -490,6 +577,20 @@ $('create').onsubmit = event => {
   request(state.StartMode === 'headed' ? 'show' : 'start', name)
 }
 $('name').oninput = () => $('name').setCustomValidity('')
+$('copyExtDir').onclick = async () => {
+  if (!state?.ExtensionDir) return
+  try {
+    await navigator.clipboard.writeText(state.ExtensionDir)
+    notify('已复制内置扩展目录路径')
+  } catch { window.prompt('请手动复制扩展目录路径', state.ExtensionDir) }
+}
+$('blocklistForm').onsubmit = e => {
+  e.preventDefault()
+  const rule = $('blockRuleInput').value.trim()
+  if (!rule) return
+  $('blockRuleInput').value = ''
+  request('blocklist-add', rule)
+}
 $('ok').onclick = () => { $('confirm').close(); request(pending.op, pending.name) }
 document.querySelectorAll('.cancel').forEach(b => { b.onclick = () => b.closest('dialog').close() })
 $('refresh').onclick = $('rescan').onclick = () => request()

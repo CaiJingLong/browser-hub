@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;width:340px;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;color:#172037;background:#f7f8fc}
+header,footer{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#fff}
+header{border-bottom:1px solid #e5e9f1}
+footer{border-top:1px solid #e5e9f1;font-size:12px}
+section{margin:10px;padding:12px;background:#fff;border:1px solid #e5e9f1;border-radius:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.label{font-weight:600;font-size:13px}
+.url{margin:6px 0 10px;font-size:12px;color:#586379;word-break:break-all;max-height:36px;overflow:hidden}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:#f0f2f6;color:#586379;white-space:nowrap}
+.badge.ok{background:#e4f7ef;color:#097853}
+.badge.block{background:#fff0f0;color:#b73845}
+.badge.warn{background:#fff3dc;color:#965b0d}
+.actions{display:flex;gap:8px}
+button{flex:1;padding:6px 10px;border-radius:8px;border:1px solid #dbe1ec;background:#fff;color:#303d57;font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+button:hover:not(:disabled){background:#f4f6fc}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.primary{background:#4945ce;border-color:#4945ce;color:#fff}
+button.primary:hover:not(:disabled){background:#3633ac}
+button.danger{color:#b73845}
+form{display:flex;gap:6px;margin:8px 0}
+input{flex:1;padding:6px 8px;border:1px solid #c7cee0;border-radius:8px;font:inherit;font-size:12px}
+form button{flex:0 0 auto;padding:6px 12px}
+#rules{display:flex;flex-direction:column;gap:6px;max-height:140px;overflow:auto}
+.rule{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:#f7f8fc;border-radius:7px;font-size:12px}
+.rule span{overflow-wrap:anywhere}
+.rule button{flex:0 0 auto;padding:2px 8px;font-size:11px}
+.muted{color:#637089;font-size:12px}
+a{color:#4945ce;text-decoration:none}
+a:hover{text-decoration:underline}

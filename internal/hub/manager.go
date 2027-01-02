@@ -48,6 +48,9 @@ type Manager struct {
 	pkgMu                               sync.Mutex
 	pkgCache                            RelayPackages
 	pkgAt                               time.Time
+	extRelayAddr                        string
+	extMu                               sync.RWMutex
+	extRelay                            *extRelay
 }
 
 var namePattern = regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$")
@@ -268,6 +271,7 @@ func (m *Manager) Close() {
 	}
 	m.mu.Unlock()
 	m.stopManagedRelay()
+	m.stopExtRelay()
 	wg.Wait()
 }
 
@@ -279,6 +283,8 @@ type Extension struct {
 	ActiveTargets      int
 	InventoryReady     bool
 	PlaywriterVersion  string `json:"playwriterVersion,omitempty"`
+	Source             string `json:"source,omitempty"`
+	ManagedProfile     string `json:"managedProfile,omitempty"`
 	ExtensionID        string `json:"extensionId,omitempty"`
 }
 
@@ -299,6 +305,25 @@ func (m *Manager) daily(ctx context.Context) ([]Profile, error) {
 	}
 	if key == "" {
 		return nil, errors.New("daily disabled; use bh ui or bh pair STABLE_KEY")
+	}
+	if prof := managedProfileForKey(m.Home, key); prof != "" {
+		return nil, fmt.Errorf("daily 当前误配到了托管实例 %s，请取消配对后重新选择日常浏览器", prof)
+	}
+	// 优先匹配 Browser Hub 原生扩展通道（bh:...）
+	if strings.HasPrefix(key, "bh:") {
+		for _, item := range m.NativeExtensions() {
+			if item.StableKey == key && item.ManagedProfile == "" {
+				host := m.extRelayHost()
+				return []Profile{{
+					Name: "daily",
+					Mode: "native",
+					Key:  key,
+					HTTP: "http://" + host,
+					WS:   "ws://" + host + "/cdp?key=" + url.QueryEscape(key),
+				}}, nil
+			}
+		}
+		return nil, errors.New("已配对的 Browser Hub 原生扩展当前离线，请确认日常浏览器已打开并启用 Browser Hub Bridge 扩展")
 	}
 	items, err := m.extensions(ctx)
 	if err != nil {

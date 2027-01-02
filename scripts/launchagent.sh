@@ -38,6 +38,10 @@ case "${1:-}" in
      codesign --force --sign "$BROWSER_HUB_CODESIGN_ID" --identifier "$label" "$target.new"
    fi
    mv "$target.new" "$target"
+   if [[ -d "$root/extension" ]]; then
+     rm -rf "$(dirname "$target")/extension"
+     cp -R "$root/extension" "$(dirname "$target")/extension"
+   fi
    [[ -L "$link" ]] || ln -s "$target" "$link"
    if [[ ! -f "$plist" ]] || ! cmp -s "$tmp" "$plist"; then
      mv "$tmp" "$plist"
@@ -58,6 +62,7 @@ case "${1:-}" in
    if [[ "$(readlink "$link" || true)" == "$target" ]]; then unlink "$link"; fi
    if [[ -f "$plist" ]]; then unlink "$plist"; fi
    if [[ -f "$target" ]]; then unlink "$target"; fi
+   if [[ -d "$(dirname "$target")/extension" ]]; then rm -rf "$(dirname "$target")/extension"; fi
    echo "Service removed. Browser profiles retained."
    ;;
  *) echo "Usage: $0 install|status|uninstall" >&2;exit 2 ;;

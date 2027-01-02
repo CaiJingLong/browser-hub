@@ -35,11 +35,13 @@ type request struct {
 	Extra    string `json:",omitempty"`
 }
 type response struct {
-	Profiles []Profile
-	Error    string
-	UI       string         `json:",omitempty"`
-	Relay    *RelayStatus   `json:",omitempty"`
-	Packages *RelayPackages `json:",omitempty"`
+	Profiles   []Profile
+	Error      string
+	UI         string            `json:",omitempty"`
+	Relay      *RelayStatus      `json:",omitempty"`
+	Packages   *RelayPackages    `json:",omitempty"`
+	NativeExts []NativeExtension `json:",omitempty"`
+	Blocklist  []string          `json:",omitempty"`
 }
 
 func (m *Manager) Serve(ctx context.Context) error {
@@ -61,6 +63,11 @@ func (m *Manager) Serve(ctx context.Context) error {
 	if m.Dashboard {
 		if _, err := m.openPanel(); err != nil {
 			fmt.Fprintln(os.Stderr, "dashboard unavailable:", err)
+		}
+	}
+	if m.Dashboard || m.extRelayAddr != "" {
+		if err := m.startExtRelay(); err != nil {
+			fmt.Fprintln(os.Stderr, "native extension relay unavailable:", err)
 		}
 	}
 	if autoStart, _ := m.relaySettings(); autoStart {
@@ -141,6 +148,27 @@ func (m *Manager) Serve(ctx context.Context) error {
 				if callErr == nil {
 					reply.Packages = &pkgs
 				}
+			case "ext-list":
+				items := m.NativeExtensions()
+				for i := range items {
+					items[i].ConnID = ""
+				}
+				if items == nil {
+					items = []NativeExtension{}
+				}
+				reply.NativeExts = items
+			case "blocklist-list":
+				m.prefsMu.Lock()
+				prefs, err := m.preferences()
+				m.prefsMu.Unlock()
+				callErr = err
+				if err == nil {
+					reply.Blocklist = prefs.Blocklist
+				}
+			case "blocklist-add":
+				reply.Blocklist, callErr = m.AddBlockRule(q.Name)
+			case "blocklist-remove":
+				reply.Blocklist, callErr = m.RemoveBlockRule(q.Name)
 			default:
 				reply.Profiles, callErr = m.Do(child, q.Op, q.Name)
 			}
@@ -206,6 +234,35 @@ func RelayPackagesCall(ctx context.Context, home, action, arg, extra string) (Re
 		return RelayPackages{}, errors.New("daemon does not support Playwriter package management")
 	}
 	return *reply.Packages, nil
+}
+
+// NativeExtensionsCall 通过本地 IPC 获取连接到内置中继的 Browser Hub 原生扩展列表。
+func NativeExtensionsCall(ctx context.Context, home string) ([]NativeExtension, error) {
+	reply, err := exchange(ctx, home, "ext-list", "", "")
+	if err != nil {
+		return nil, err
+	}
+	if reply.NativeExts == nil {
+		return []NativeExtension{}, nil
+	}
+	return reply.NativeExts, nil
+}
+
+// BlocklistCall 通过本地 IPC 查看、添加或移除黑名单规则。
+func BlocklistCall(ctx context.Context, home, action, rule string) ([]string, error) {
+	switch action {
+	case "list", "add", "remove":
+	default:
+		return nil, errors.New("invalid blocklist action; use list, add or remove")
+	}
+	reply, err := exchange(ctx, home, "blocklist-"+action, rule, "")
+	if err != nil {
+		return nil, err
+	}
+	if reply.Blocklist == nil {
+		return []string{}, nil
+	}
+	return reply.Blocklist, nil
 }
 
 func exchange(ctx context.Context, home, op, name, extra string) (*response, error) {

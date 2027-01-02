@@ -51,6 +51,8 @@ input{display:block;width:100%;border:1px solid #c7cee0;margin:7px 0}
 #pairing{width:min(490px,94vw)}
 .candidate{display:flex;gap:8px;align-items:center;margin:10px 0;padding:13px 12px;border:1px solid var(--line);border-radius:12px}
 .candidate.pinned{background:#f7f7ff;border-color:#bfbcfa}
+.candidate.unready{background:#fafbfd;border-style:dashed;opacity:.85}
+#blocklistItems{margin-top:10px;max-height:220px;overflow:auto}
 .candidate b,.candidate small{display:block;overflow-wrap:anywhere}
 .candidate small{font-size:12px;margin-top:4px}
 .candidate button{padding:7px 10px;white-space:nowrap}

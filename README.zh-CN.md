@@ -101,6 +101,20 @@ MCP 提供 `browser_status` 和 `browser_execute`。每个连接绑定一个浏�
 
 ## 接入日常浏览器（daily）
 
+### 推荐方式：内置 Browser Hub 原生扩展（黑名单默认放行、零外部依赖）
+
+`bh serve` 内置了纯 Go 的本地扩展中继（`127.0.0.1:19987`），无需安装 Node.js 或 Playwriter，也不向网页注入任何悬浮工具条：
+
+1. 执行 `bh extension path`（或在 `bh ui` 中点击「复制扩展路径」）获取本机内置 MV3 扩展目录（`extension/`）。
+2. 在日常 Edge / Chrome 打开 `edge://extensions`（或 `chrome://extensions`），开启「开发者模式」，点击「加载解压缩的扩展」并选中该目录。
+3. 在 `bh ui` 点击「配对浏览器」（或运行 `bh extensions` 与 `bh pair <StableKey>`）即可将日常浏览器绑定为 `daily`（托管实例如 `agent` 会被自动排除，防止误配）。
+4. **黑名单模式**：除浏览器内部页（`edge://`、`chrome://` 等）和 Browser Hub 管理页始终默认屏蔽外，其余普通网页默认允许 Agent 访问；需要屏蔽隐私站点时，可在扩展弹窗一键屏蔽当前域名/当前页，或在 `bh ui`「黑名单」与 CLI（`bh blocklist list|add|remove`）统一管理。
+5. **按需懒附着**：平时无 Agent 连接时不挂载 `chrome.debugger`（无黄色调试条、不会因休眠标签页卡死握手）；Agent 接入时按需附着且具备单页超时保护，断开后自动卸载 debugger。
+
+### 兼容方式：Playwriter 扩展与中继
+
+如需继续沿用既有 Playwriter 扩展（白名单共享模式），Browser Hub 仍保持完整兼容：
+
 在日常 Edge / Chrome 中审核并安装 [Playwriter 扩展](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe)。日常连接可独立使用，不要求安装 MCP。
 
 Playwriter 中继支持由 Browser Hub 直接管理，也支持复用系统已有安装，按需任选其一：

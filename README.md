@@ -126,6 +126,18 @@ Existing `bh mcp NAME` configurations can use the separately installed adapter t
 
 ## Pair a daily browser
 
+### Recommended: Built-in native MV3 extension (blocklist mode, zero Node.js dependency)
+
+`bh serve` includes a built-in Go WebSocket/CDP relay on `127.0.0.1:19987` and ships a lightweight MV3 `background.js`-only extension (`extension/`, no injected webpage toolbars or content scripts):
+
+1. Run `bh extension path` (or click **复制扩展路径** in `bh ui`) to locate the unpacked `extension/` directory.
+2. Open `edge://extensions` or `chrome://extensions` in your daily browser, enable **Developer mode**, click **Load unpacked**, and select that directory.
+3. Pair the detected native extension (`bh:...`) in `bh ui` or via `bh extensions` + `bh pair STABLE_KEY`. Browser Hub automatically detects and excludes managed profiles (such as `agent`) so they cannot be mis-paired as `daily`.
+4. **Default-allow with user blocklist**: browser internal pages (`edge://`, `chrome://`, etc.) and Browser Hub's own dashboard are always blocked; all other ordinary pages are accessible by default unless you block a domain, URL prefix, or individual tab from the extension popup, the dashboard **黑名单** dialog, or `bh blocklist list|add|remove`.
+5. **Lazy debugger attach**: no `chrome.debugger` sessions are attached while idle (no permanent debugging banner and no sleeping-tab handshake loops); tabs are attached on demand with per-tab timeouts when a CDP client connects and cleanly detached when idle.
+
+### Legacy / optional compatibility: Playwriter extension
+
 1. Review the [Playwriter extension](https://chromewebstore.google.com/detail/playwriter/jfeammnjpkecdekppnclgkkffahnhfhe) in the intended browser. No MCP adapter is required.
 2. Provide the local Playwriter relay in whichever way fits you best:
    - **Managed inside Browser Hub**: install or update an isolated `playwriter` package under `~/.browser-hub/relay/` via `bh relay install [VERSION]` or the dashboard **Settings → Playwriter relay** section (remove anytime with `bh relay remove` to save space).

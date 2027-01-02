@@ -44,7 +44,7 @@ func (s Settings) validate() error {
 		return errors.New("管理端口应在 1024–65535 之间")
 	}
 	switch s.Port {
-	case 8770, 19988:
+	case 8770, 19987, 19988:
 		return errors.New("此端口已预留，请选择其他端口")
 	case 1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080:
 		return errors.New("浏览器可能会拦截此端口，请选择其他端口")
@@ -181,6 +181,7 @@ func (m *Manager) updateSettings(current *dashboard, s Settings) (string, error)
 		return "", err
 	}
 	m.invalidateRelayPackages()
+	go m.BroadcastBlocklist()
 	link := m.servePanel(ln).link()
 	current.mu.Lock()
 	current.expires = time.Time{}

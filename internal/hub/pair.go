@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,11 +42,32 @@ func (m *Manager) setPair(ctx context.Context, op, key string) ([]Profile, error
 	if key == "" || len(key) > 512 || strings.ContainsAny(key, "\x00\r\n") {
 		return nil, errors.New("invalid extension key")
 	}
-	items, err := Extensions(ctx)
+	if prof := managedProfileForKey(m.Home, key); prof != "" {
+		return nil, fmt.Errorf("该扩展属于 Browser Hub 托管实例 %s，不能配对为日常浏览器", prof)
+	}
+	if strings.HasPrefix(key, "bh:") {
+		for _, item := range m.NativeExtensions() {
+			if item.StableKey == key && item.ManagedProfile == "" {
+				if err := savePrivate(path, []byte(key)); err != nil {
+					return nil, err
+				}
+				host := m.extRelayHost()
+				return []Profile{{
+					Name: "daily",
+					Mode: "native",
+					Key:  key,
+					HTTP: "http://" + host,
+					WS:   "ws://" + host + "/cdp?key=" + url.QueryEscape(key),
+				}}, nil
+			}
+		}
+		return nil, errors.New("未检测到对应的 Browser Hub 原生扩展在线，请确认扩展已启用")
+	}
+	items, err := m.extensions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p, err := dailyRoute(key, items)
+	p, err := dailyRouteAt(m.relayHost(), key, items)
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +93,9 @@ func savePrivate(path string, data []byte) error {
 // Labels are local display hints. They never select or authorize a route.
 type preferences struct {
 	Settings
-	Labels map[string]string
-	Pinned string
+	Labels    map[string]string
+	Pinned    string
+	Blocklist []string
 }
 
 func (m *Manager) preferences() (preferences, error) {
@@ -87,6 +111,11 @@ func (m *Manager) preferences() (preferences, error) {
 	}
 	if prefs.Labels == nil {
 		prefs.Labels = make(map[string]string)
+	}
+	if prefs.Blocklist == nil {
+		prefs.Blocklist = []string{}
+	} else {
+		prefs.Blocklist = NormalizeBlocklist(prefs.Blocklist)
 	}
 	return prefs, nil
 }

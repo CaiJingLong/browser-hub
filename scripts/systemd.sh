@@ -16,6 +16,10 @@ case "${1:-}" in
    mkdir -p "$install_dir" "$(dirname "$link")" "$(dirname "$unit")"
    install -m 755 "$root/bin/bh" "$install_dir/bh.new"
    mv "$install_dir/bh.new" "$install_dir/bh"
+   if [ -d "$root/extension" ]; then
+     rm -rf "$install_dir/extension"
+     cp -R "$root/extension" "$install_dir/extension"
+   fi
    [ -L "$link" ] || ln -s "$install_dir/bh" "$link"
    cat >"$unit" <<'UNIT'
 [Unit]
@@ -50,6 +54,7 @@ UNIT
    fi
    if [ "$(readlink "$link" || true)" = "$install_dir/bh" ]; then unlink "$link"; fi
    if [ -f "$install_dir/bh" ]; then unlink "$install_dir/bh"; fi
+   if [ -d "$install_dir/extension" ]; then rm -rf "$install_dir/extension"; fi
    echo "Service removed. Browser profiles retained." ;;
  *) echo "Usage: $0 install|status|uninstall" >&2; exit 2 ;;
 esac

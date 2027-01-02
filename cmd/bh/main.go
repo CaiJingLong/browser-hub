@@ -20,9 +20,11 @@ const usage = `bh serve                       start the per-user supervisor
 bh version                     print installed version
 bh update [--check]            check GitHub for a new version without installing
 bh ui [--print]                open the local dashboard or print its private link
-bh pair STABLE_KEY             pair a ready Playwriter extension
+bh pair STABLE_KEY             pair a ready native or Playwriter extension
 bh unpair                      forget the saved daily route
-bh relay [status|start|stop]   check, start or stop the local Playwriter relay
+bh extension [path|status]     print the built-in MV3 extension path or connected instances
+bh blocklist [list|add|remove] view or update daily browser blocklist rules
+bh relay [status|start|stop]   check, start or stop the optional Playwriter relay
 bh relay detect                detect local Playwriter installs (managed/bun/npm/pnpm/yarn)
 bh relay install [VERSION]     install or update managed Playwriter under BROWSER_HUB_HOME/relay
 bh relay remove                remove the managed Playwriter directory
@@ -112,14 +114,37 @@ func run(ctx context.Context, args []string) error {
 			return errors.New(usage)
 		}
 		if op == "extensions" {
-			items, err := hub.Extensions(ctx)
-			if err != nil {
-				return err
+			var combined []hub.Extension
+			if nativeItems, err := hub.NativeExtensionsCall(ctx, home); err == nil {
+				for _, item := range nativeItems {
+					if item.ManagedProfile != "" {
+						continue
+					}
+					combined = append(combined, hub.Extension{
+						Browser:           item.Browser,
+						StableKey:         item.StableKey,
+						ActiveTargets:     item.AllowedTabs,
+						InventoryReady:    true,
+						PlaywriterVersion: item.Version,
+						Source:            "native",
+					})
+				}
 			}
-			for i := range items {
-				items[i].ExtensionID = ""
+			pwItems, pwErr := hub.Extensions(ctx)
+			if pwErr == nil {
+				for i := range pwItems {
+					pwItems[i].ExtensionID = ""
+					pwItems[i].Source = "playwriter"
+					combined = append(combined, pwItems[i])
+				}
 			}
-			return json.NewEncoder(os.Stdout).Encode(items)
+			if len(combined) == 0 && pwErr != nil {
+				return pwErr
+			}
+			if combined == nil {
+				combined = []hub.Extension{}
+			}
+			return json.NewEncoder(os.Stdout).Encode(combined)
 		}
 		if op == "serve" {
 			m := hub.Manager{
@@ -131,6 +156,59 @@ func run(ctx context.Context, args []string) error {
 			}
 			return m.Serve(ctx)
 		}
+	case "extension":
+		sub := "path"
+		if len(args) >= 2 {
+			sub = args[1]
+		}
+		if len(args) > 2 {
+			return errors.New(usage)
+		}
+		switch sub {
+		case "path":
+			dir := hub.ResolveExtensionDir()
+			if dir == "" {
+				return errors.New("未找到内置 MV3 扩展目录 extension/，请从源码仓库或完整安装包运行")
+			}
+			fmt.Println(dir)
+			return nil
+		case "status":
+			items, err := hub.NativeExtensionsCall(ctx, home)
+			if err != nil {
+				return err
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			return enc.Encode(items)
+		default:
+			return errors.New(usage)
+		}
+	case "blocklist":
+		sub := "list"
+		if len(args) >= 2 {
+			sub = args[1]
+		}
+		rule := ""
+		switch sub {
+		case "list":
+			if len(args) > 2 {
+				return errors.New(usage)
+			}
+		case "add", "remove":
+			if len(args) != 3 {
+				return errors.New(usage)
+			}
+			rule = args[2]
+		default:
+			return errors.New(usage)
+		}
+		rules, err := hub.BlocklistCall(ctx, home, sub, rule)
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(rules)
 	case "relay":
 		sub := "status"
 		if len(args) >= 2 {
