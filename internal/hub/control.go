@@ -60,14 +60,20 @@ func (m *Manager) Serve(ctx context.Context) error {
 	ctx, cancelServe := context.WithCancel(ctx)
 	defer cancelServe()
 	defer m.Close()
+	m.logf("bh serve started home=%s", m.Home)
+	defer m.logf("bh serve stopped")
 	if m.Dashboard {
 		if _, err := m.openPanel(); err != nil {
+			m.logf("dashboard unavailable: %v", err)
 			fmt.Fprintln(os.Stderr, "dashboard unavailable:", err)
 		}
 	}
 	if m.Dashboard || m.extRelayAddr != "" {
 		if err := m.startExtRelay(); err != nil {
+			m.logf("native extension relay unavailable: %v", err)
 			fmt.Fprintln(os.Stderr, "native extension relay unavailable:", err)
+		} else {
+			m.logf("native extension relay listening addr=%s", m.extRelayHost())
 		}
 	}
 	if autoStart, _ := m.relaySettings(); autoStart {
@@ -75,6 +81,7 @@ func (m *Manager) Serve(ctx context.Context) error {
 			startCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			defer cancel()
 			if _, err := m.StartRelay(startCtx); err != nil && ctx.Err() == nil {
+				m.logf("playwriter relay unavailable: %v", err)
 				fmt.Fprintln(os.Stderr, "playwriter relay unavailable:", err)
 			}
 		}()

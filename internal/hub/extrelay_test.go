@@ -233,4 +233,87 @@ func TestNativeExtRelayEndToEnd(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("expected clientIdle notification after last CDP client disconnected")
 	}
+
+	// 验证服务端落盘日志已生成且包含连接记录
+	logBytes, err := os.ReadFile(filepath.Join(home, "hub.log"))
+	if err != nil || !strings.Contains(string(logBytes), "native-ext connected") || !strings.Contains(string(logBytes), "cdp-client connected") {
+		t.Fatalf("expected hub.log entries, got err=%v content=%q", err, string(logBytes))
+	}
+}
+
+func TestNativeExtRelayStrictPerSessionFIFO(t *testing.T) {
+	home := t.TempDir()
+	m := Manager{Home: home, extRelayAddr: "127.0.0.1:0"}
+	if err := m.startExtRelay(); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+
+	host := m.extRelayHost()
+	extWS, _, err := websocket.DefaultDialer.Dial("ws://"+host+"/extension?browser=Edge&installId=fifotest123&version=0.1.0", http.Header{"Origin": {"chrome-extension://testext"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer extWS.Close()
+
+	var initMsg extMsg
+	if err := extWS.ReadJSON(&initMsg); err != nil {
+		t.Fatal(err)
+	}
+
+	// 记录同一 session 下扩展端实际收到的命令顺序
+	orderCh := make(chan string, 4)
+	go func() {
+		for {
+			var msg extMsg
+			if err := extWS.ReadJSON(&msg); err != nil {
+				return
+			}
+			if msg.Method != "cdpCommand" {
+				_ = extWS.WriteJSON(extMsg{ID: msg.ID, Result: json.RawMessage(`{}`)})
+				continue
+			}
+			var p struct {
+				Method string `json:"method"`
+			}
+			_ = json.Unmarshal(msg.Params, &p)
+			orderCh <- p.Method
+			// 故意让 Page.getFrameTree 耗时 60ms，检验 Runtime.enable 绝不会抢先发出
+			if p.Method == "Page.getFrameTree" {
+				time.Sleep(60 * time.Millisecond)
+			}
+			_ = extWS.WriteJSON(extMsg{ID: msg.ID, Result: json.RawMessage(`{}`)})
+		}
+	}()
+
+	paired, err := m.Do(t.Context(), "pair", "bh:Edge:fifotest123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cdpWS, _, err := websocket.DefaultDialer.Dial(paired[0].WS, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cdpWS.Close()
+
+	// 连续背靠背发送 Page.getFrameTree 与 Runtime.enable（模拟 Playwright 初始化）
+	if err := cdpWS.WriteJSON(cdpReq{ID: 10, SessionID: "bh-sess-1", Method: "Page.getFrameTree"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cdpWS.WriteJSON(cdpReq{ID: 11, SessionID: "bh-sess-1", Method: "Runtime.enable"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 响应也必须严格按 id=10 -> id=11 返回
+	_ = cdpWS.SetReadDeadline(time.Now().Add(3 * time.Second))
+	var first, second cdpResp
+	if err := cdpWS.ReadJSON(&first); err != nil || first.ID != 10 {
+		t.Fatalf("expected id=10 first, got %+v %v", first, err)
+	}
+	if err := cdpWS.ReadJSON(&second); err != nil || second.ID != 11 {
+		t.Fatalf("expected id=11 second, got %+v %v", second, err)
+	}
+	if m1, m2 := <-orderCh, <-orderCh; m1 != "Page.getFrameTree" || m2 != "Runtime.enable" {
+		t.Fatalf("expected strict FIFO [Page.getFrameTree Runtime.enable], got [%s %s]", m1, m2)
+	}
 }

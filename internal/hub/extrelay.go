@@ -87,6 +87,52 @@ type cdpClient struct {
 	ws      *websocket.Conn
 	writeMu sync.Mutex
 	ext     *extConn
+	qMu     sync.Mutex
+	queues  map[string]chan cdpReq
+	closed  bool
+	wg      sync.WaitGroup
+}
+
+// dispatch 按 sessionId 严格串行派发 CDP 命令（保证同一标签页内 Page.getFrameTree -> Runtime.enable 等顺序绝不乱序），
+// 同时不同 sessionId 之间仍可并发执行，避免单个标签页阻塞其他标签页。
+func (c *cdpClient) dispatch(r *extRelay, q cdpReq) {
+	c.qMu.Lock()
+	if c.closed {
+		c.qMu.Unlock()
+		return
+	}
+	if c.queues == nil {
+		c.queues = map[string]chan cdpReq{}
+	}
+	ch := c.queues[q.SessionID]
+	if ch == nil {
+		ch = make(chan cdpReq, 128)
+		c.queues[q.SessionID] = ch
+		c.wg.Add(1)
+		go func(queue <-chan cdpReq) {
+			defer c.wg.Done()
+			for req := range queue {
+				r.handleCDPCommand(c, c.ext, req)
+			}
+		}(ch)
+	}
+	c.qMu.Unlock()
+	ch <- q
+}
+
+func (c *cdpClient) closeQueues() {
+	c.qMu.Lock()
+	if c.closed {
+		c.qMu.Unlock()
+		return
+	}
+	c.closed = true
+	for k, ch := range c.queues {
+		close(ch)
+		delete(c.queues, k)
+	}
+	c.qMu.Unlock()
+	c.wg.Wait()
 }
 
 func (c *cdpClient) sendJSON(v any) error {
@@ -423,6 +469,7 @@ func (r *extRelay) serveExtension(w http.ResponseWriter, req *http.Request, upgr
 	if old != nil && old != conn {
 		old.closeAll()
 	}
+	r.mgr.logf("native-ext connected key=%s browser=%s version=%s", stableKey, browser, extVersion)
 
 	// 立即下发当前黑名单与管理页端口
 	r.mgr.prefsMu.Lock()
@@ -442,6 +489,7 @@ func (r *extRelay) serveExtension(w http.ResponseWriter, req *http.Request, upgr
 		}
 		r.mu.Unlock()
 		conn.closeAll()
+		r.mgr.logf("native-ext disconnected key=%s", stableKey)
 	}()
 
 	for {
@@ -541,14 +589,19 @@ func (r *extRelay) serveCDP(w http.ResponseWriter, req *http.Request, upgrader *
 		return
 	}
 	client := &cdpClient{ws: ws, ext: ext}
-	ext.addClient(client)
+	n := ext.addClient(client)
+	r.mgr.logf("cdp-client connected key=%s clients=%d", ext.stableKey, n)
 	defer func() {
+		client.closeQueues()
 		remaining := ext.removeClient(client)
 		_ = ws.Close()
+		r.mgr.logf("cdp-client disconnected key=%s remaining=%d", ext.stableKey, remaining)
 		// 最后一个 CDP 客户端断开时通知扩展按需卸载 debugger，彻底消除浏览器常驻黄色调试条。
 		if remaining == 0 {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			_, _ = ext.call(ctx, "clientIdle", "", nil)
+			if _, err := ext.call(ctx, "clientIdle", "", nil); err != nil {
+				r.mgr.logf("cdp-client idle detach failed key=%s err=%v", ext.stableKey, err)
+			}
 			cancel()
 		}
 	}()
@@ -558,8 +611,7 @@ func (r *extRelay) serveCDP(w http.ResponseWriter, req *http.Request, upgrader *
 		if err := ws.ReadJSON(&q); err != nil {
 			return
 		}
-		// 并发派发 CDP 命令，避免某一个标签页命令阻塞其他标签页
-		go r.handleCDPCommand(client, ext, q)
+		client.dispatch(r, q)
 	}
 }
 
@@ -716,6 +768,7 @@ func (r *extRelay) handleCDPCommand(client *cdpClient, ext *extConn, q cdpReq) {
 	})
 	raw, err := ext.call(ctx, "cdpCommand", q.SessionID, json.RawMessage(payload))
 	if err != nil {
+		r.mgr.logf("cdp-command error key=%s session=%s method=%s err=%v", ext.stableKey, q.SessionID, q.Method, err)
 		sendErr(err.Error())
 		return
 	}

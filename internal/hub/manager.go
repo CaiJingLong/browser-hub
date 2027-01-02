@@ -51,6 +51,8 @@ type Manager struct {
 	extRelayAddr                        string
 	extMu                               sync.RWMutex
 	extRelay                            *extRelay
+	logMu                               sync.Mutex
+	logger                              *fileLogger
 }
 
 var namePattern = regexp.MustCompile("^[a-z][a-z0-9_-]{0,39}$")

@@ -10,6 +10,7 @@ const RELAY_PORT = 19987
 const EXT_VERSION = chrome.runtime.getManifest().version || '0.1.0'
 const KEEPALIVE_ALARM = 'bh-keepalive'
 const ATTACH_TIMEOUT_MS = 2500
+const CMD_TIMEOUT_MS = 20000
 
 let ws = null
 let connecting = false
@@ -234,7 +235,7 @@ async function attachSingleTab(tab) {
     )
     const targetId = info?.targetInfo?.targetId || `bh-target-${tab.id}`
     const sessionId = `bh-sess-${nextSessionSeq++}`
-    const rec = { tabId: tab.id, targetId, sessionId }
+    const rec = { tabId: tab.id, targetId, sessionId, runtimeEnabled: false }
     sessionsByTab.set(tab.id, rec)
     sessionsById.set(sessionId, rec)
     return {
@@ -355,7 +356,25 @@ async function handleCDPCommand(sessionId, params) {
   if (method === 'Target.setAutoAttach') {
     return {}
   }
-  const result = await chrome.debugger.sendCommand({ tabId: rec.tabId }, method, cmdParams || undefined)
+  // 复用已附着会话（如多客户端并发或旧会话未卸载完成）时，先 Runtime.disable 再 Runtime.enable，
+  // 确保 Chromium 重新触发 Runtime.executionContextCreated，防止 evaluate() 永久等待主上下文。
+  if (method === 'Runtime.enable' && rec.runtimeEnabled) {
+    try {
+      await withTimeout(chrome.debugger.sendCommand({ tabId: rec.tabId }, 'Runtime.disable'), 3000, 'Runtime.disable')
+    } catch {
+      // 忽略 disable 瞬时失败，继续尝试 enable
+    }
+  }
+  const result = await withTimeout(
+    chrome.debugger.sendCommand({ tabId: rec.tabId }, method, cmdParams || undefined),
+    CMD_TIMEOUT_MS,
+    method
+  )
+  if (method === 'Runtime.enable') {
+    rec.runtimeEnabled = true
+  } else if (method === 'Runtime.disable') {
+    rec.runtimeEnabled = false
+  }
   return result || {}
 }
 
